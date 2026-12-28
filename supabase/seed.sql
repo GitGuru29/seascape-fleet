@@ -1,0 +1,2 @@
+-- Intentionally empty. The Phase 1 SQL tests create fixtures inside a rolled-back transaction.
+-- The provisional road form is review material and must not be published by a reset.

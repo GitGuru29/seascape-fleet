@@ -1,33 +1,74 @@
 # Seascape Fleet
 
-Private, online fleet inspections for Seascape Logistics (Pvt) Ltd.
+Private fleet inspections for Seascape Logistics (Pvt) Ltd.
 
-**Phase 0 · Discovery.** Company policy decisions are pending. The repository currently contains the
-project contract, a proposed road checklist and discovery checks. Application development starts in
-Phase 1.
+**Phase 1 · Foundation** includes a read-only local preview. All six illustrated vehicles and their
+inspection statuses are synthetic. Company approvals, authentication, data entry and integrations
+remain pending. The default build shows a restricted-access page.
 
-## Review the proposed pilot
+## Run the preview
 
-1. Read the [company questions and proposed rules](docs/DECISIONS.md).
-2. Compare the [27 provisional road items](docs/demo-road-v1.json) with a blank approved form. Heavy
-   equipment remains disabled.
-3. Record company decisions by ID in the log. Keep completed forms, customer records, approval
-   evidence and credentials outside the repository.
-4. See [progress](docs/PROGRESS.md) for the status of each check and the next checkpoint.
-
-The [implementation plan](IMPLEMENTATION_PLAN.md) is the supplied version 1.0 with the company
-account address omitted. Its provider limits and SQL examples still need verification before
-operational use. Read [AGENTS.md](AGENTS.md) before contributing.
-
-## Check the discovery files
-
-Run these commands from the project root with Deno 2. The checks use local files only. They verify
-the decision register and provisional template against the plan. The supplied plan retains its
-source formatting.
+Use the [Node 26 LTS line](https://nodejs.org/en/about/previous-releases) pinned in `.nvmrc` and npm
+11.20.0. No credentials or cloud services are needed.
 
 ```sh
-deno fmt --check --line-width 100 README.md AGENTS.md docs tests/discovery
-deno lint tests/discovery
-deno check tests/discovery/plan_test.ts
-deno test --allow-read=IMPLEMENTATION_PLAN.md,docs/DECISIONS.md tests/discovery
+npm ci
+npm run dev
 ```
+
+Open [the local site](http://127.0.0.1:5173/). Search for a truck or vehicle ID, filter by
+inspection status and select a card. Open the provisional road checklist to explore its six
+sections. Use the profile selector to preview the executive and administrator layouts. The selector
+changes the fictional view only.
+
+For a visual review without a local server, run `npm run build:demo` and open
+`dist-demo/preview.html` in a browser. This file contains the example UI, bundled fonts and
+illustrations. It never reads or stores records. Keep it local. The operational website will require
+a connection.
+
+## Run checks
+
+| Command                   | Scope                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run format`          | Format source, scripts and frontend tests                                             |
+| `npm run check`           | Format check, lint, unit and server-rendered route tests, strict TS and Vite build    |
+| `npm run check:discovery` | Deno 2 checks for decision coverage and transcription against the plan                |
+| `npm run test:e2e`        | Build the visual preview and exercise navigation and filters in Chrome at four widths |
+| `npm run ci`              | Discovery, application and browser checks in sequence on a local runner               |
+| `npm run build`           | Build the restricted page into `dist/` without the demo records                       |
+
+The browser test uses local Chrome. Set `CHROME_PATH` if it is installed outside the default macOS
+or Linux location. No hosted runner or deployment is configured.
+
+## Local database
+
+[Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+[2.75.0](https://github.com/supabase/cli/releases/tag/v2.75.0) is invoked with npx. It needs
+registry access on first use, a working Docker engine and local images. The
+[local configuration](supabase/config.toml) disables public sign-up and seeding. The initial
+migration enables RLS and revokes client privileges. Scoped read policies and transactional RPCs
+follow in later phases.
+
+Use a disposable local stack. **Reset replaces the local database** and removes local records. The
+commands target this project on the local machine.
+
+```sh
+npm run db:start
+npm run db:reset
+npm run db:test
+npm run db:types
+```
+
+`npm run db:check` runs the same sequence, including the reset. The pgTAP suite rolls its fixtures
+back. Type generation replaces `src/types/database.generated.ts` only after successful output from
+the local schema. No production project linking or secrets are needed. Do not deploy the current
+build or publish demo templates.
+
+## Project references
+
+- [Implementation plan](IMPLEMENTATION_PLAN.md) includes the supplied contract with the account
+  address omitted. Provider limits need verification before use.
+- [Decision log](docs/DECISIONS.md) tracks the 18 open questions and provisional defaults.
+- [Provisional road checklist](docs/demo-road-v1.json) preserves 27 English items.
+- [Progress](docs/PROGRESS.md) records actual results, remaining checks and the next task.
+- [Contributor instructions](AGENTS.md) describe the phase boundaries and privacy rules.

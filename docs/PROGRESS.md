@@ -53,3 +53,45 @@ Phase 1 is the local React, TypeScript and Vite foundation with navigation, loca
 configuration, initial migrations and synthetic test fixtures. Check prerequisites, test a clean
 local reset and run the build and quality checks. Keep demo data isolated from production. No Phase
 1 work has started.
+
+## Phase 1 · Foundation · 29 December 2026
+
+**The frontend checkpoint builds. Browser and live database gates remain open.** Git's tracking
+reflog records the Phase 0 push of `3e10402` to `origin/main`. A new `git ls-remote` request failed
+DNS resolution. Remote state was not independently refreshed.
+
+### Implemented
+
+- React, React Router, strict TypeScript, Vite, Tailwind, locally bundled Inter and a pinned npm
+  lockfile. The standard build is a locked page.
+- Supervisor, executive and admin demo layouts, keyboard-accessible controls, navigation, search,
+  status filters, vehicle dialogs and read-only checklist grouping. The separate preview uses
+  synthetic examples. No data changes, operational user sessions, Google access or cloud
+  configuration.
+- Supabase local configuration, minimal public environment example, static Pages headers and SPA
+  fallback, reproducible local verification scripts.
+- SQL migration `0001_core.sql` contains 17 public and four private tables, constraints, indexes,
+  client revocations and RLS in one transaction. The pgTAP suite defines 12 assertions and
+  rollback-only fixtures. No applied migration, new API, client database access, published template
+  or live record.
+
+### Verification
+
+| Command or inspection                                                 | Observed result                                                                                                             |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci --offline --no-audit --no-fund`                               | Clean install passed with 141 packages. npm warned about the optional fsevents install script. No live npm audit ran.       |
+| `npm run format` and `npm run check`                                  | Passed formatting, lint, type checking, all 10 Node tests and Vite production build                                         |
+| `npm run build:demo`                                                  | Produced a separate self-contained HTML preview. Rendered and reviewed the six SVG vehicles.                                |
+| `npm run check:discovery`                                             | Deno formatting, lint, type checking and three discovery tests passed                                                       |
+| `npm run dev`                                                         | Sandbox denied listening on 127.0.0.1 port 5173 with EPERM                                                                  |
+| `npm run test:e2e`                                                    | Chrome aborted at application startup before any browser assertions. Actual interaction and viewport checks are unverified. |
+| Python TOML parse and static migration checks                         | Local config parsed. Checked RLS and revocations for all 21 tables in the file. No SQL execution.                           |
+| `docker version`                                                      | Access to the local Docker socket denied                                                                                    |
+| `npm run db:start`, `db:reset`, `db:test`, `db:types` in offline mode | CLI unavailable in the npm cache. Registry DNS was blocked. Reset, pgTAP execution and generated types remain outstanding.  |
+
+### Next task
+
+Run the browser checks and disposable local Supabase verification with a working Chrome session,
+Docker and CLI. Confirm the generated schema and address any failures before marking Phase 1
+verified. Phase 2 will implement individual accounts, scoped authorization and fleet administration.
+T01–T35 and company sign-off remain open. No push of Phase 1 or deployment has been performed.

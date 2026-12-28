@@ -17,7 +17,7 @@ supabase/.branches/
 
 # Keep signed decisions, client files, backups and live records outside Git.
 private/
-evidence/
+/evidence/
 backups/
 exports/
 *.dump
@@ -40,3 +40,5 @@ dist/
 coverage/
 playwright-report/
 test-results/
+dist-demo/
+src/types/*.tmp

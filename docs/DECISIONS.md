@@ -59,3 +59,24 @@ questions before enabling affected behavior. All decisions below are pending com
 No company approvals recorded. For each decision, append the ID, agreed wording, effective date,
 approving role and an internal approval reference. Update its status above. Keep the original
 authorization with the company. Record later changes separately so prior decisions can be traced.
+
+## 29 December 2026 · Phase 1 implementation choices
+
+These choices apply to the engineering preview only. All 18 company decisions remain open.
+
+- `npm run dev` explicitly selects demo mode. The six illustrated road vehicles and statuses are
+  static examples for checking the layout, search and filters. The preview date is formatted for
+  Colombo. No schedule, employee account, submission, digital attestation or vehicle fitness
+  decision is created.
+- The read-only preview supports three layouts, with one executive layout shared by junior and
+  senior roles. It has no authorization function. The regular build omits sample records and shows a
+  locked page. Real sign-in and scope checks start in Phase 2.
+- With local sockets blocked, a separate file-openable preview supports visual review. It contains
+  no credentials or persistent storage. Production remains online-only.
+- The initial migration denies all client access until policies are added. Seed execution stays off.
+  A separate transactional test uses two sites and disposable authorization fixtures. Heavy
+  equipment remains disabled.
+- The available local package cache supported Node tests and Puppeteer Core. Vitest, React Testing
+  Library, Playwright and the Supabase CLI were unavailable locally. Revisit the planned test stack
+  when registry access is available. Use the pinned CLI for local reset and type generation. Do not
+  fabricate database types.

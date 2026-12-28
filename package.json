@@ -1,0 +1,51 @@
+{
+  "name": "seascape-fleet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode demo --host 127.0.0.1",
+    "build": "npm run typecheck && vite build",
+    "build:demo": "npm run typecheck && node scripts/demo-preview.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "format": "oxfmt --write src tests/unit tests/e2e scripts index.html package.json tsconfig.json vite.config.ts",
+    "format:check": "oxfmt --check src tests/unit tests/e2e scripts index.html package.json tsconfig.json vite.config.ts",
+    "lint": "oxlint --deny-warnings src tests/unit tests/e2e scripts vite.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/unit/*.test.ts tests/unit/*.test.mjs",
+    "test:e2e": "npm run build:demo && node --test tests/e2e/*.test.mjs",
+    "check": "npm run format:check && npm run lint && npm test && npm run build",
+    "supabase": "npx --yes supabase@2.75.0",
+    "db:start": "npm run supabase -- start",
+    "db:reset": "npm run supabase -- db reset --local",
+    "db:test": "npm run supabase -- test db --local",
+    "db:types": "node scripts/generate-types.mjs",
+    "check:discovery": "deno fmt --check --line-width 100 README.md AGENTS.md docs tests/discovery && deno lint tests/discovery && deno check tests/discovery/plan_test.ts && deno test --allow-read=IMPLEMENTATION_PLAN.md,docs/DECISIONS.md tests/discovery",
+    "db:check": "npm run db:start && npm run db:reset && npm run db:test && npm run db:types",
+    "ci": "npm run check:discovery && npm run check && npm run test:e2e"
+  },
+  "dependencies": {
+    "@fontsource/inter": "5.3.0",
+    "lucide-react": "1.86.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "puppeteer-core": "23.11.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  },
+  "engines": {
+    "node": ">=26.13.1 <27"
+  },
+  "packageManager": "npm@11.20.0"
+}
