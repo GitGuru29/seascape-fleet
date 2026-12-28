@@ -1,0 +1,179 @@
+{
+  "demoOnly": true,
+  "productionApproved": false,
+  "heavyEquipmentEnabled": false,
+  "roadChecklist": {
+    "version": 1,
+    "choices": [
+      "OK",
+      "Defect",
+      "N/A"
+    ],
+    "defaultAnswer": null,
+    "items": [
+      {
+        "code": "gen.exterior",
+        "section": "General",
+        "labelEn": "Exterior",
+        "labelSi": null
+      },
+      {
+        "code": "gen.interior",
+        "section": "General",
+        "labelEn": "Interior",
+        "labelSi": null
+      },
+      {
+        "code": "gen.doors_mirrors",
+        "section": "General",
+        "labelEn": "Doors & Mirrors",
+        "labelSi": null
+      },
+      {
+        "code": "gen.wipers",
+        "section": "General",
+        "labelEn": "Wipers",
+        "labelSi": null
+      },
+      {
+        "code": "tyre.pressure",
+        "section": "Tyres",
+        "labelEn": "Air Pressure",
+        "labelSi": null
+      },
+      {
+        "code": "tyre.condition",
+        "section": "Tyres",
+        "labelEn": "Condition",
+        "labelSi": null
+      },
+      {
+        "code": "tyre.spare",
+        "section": "Tyres",
+        "labelEn": "Spare Tyre",
+        "labelSi": null
+      },
+      {
+        "code": "eng.oil",
+        "section": "Engine",
+        "labelEn": "Engine Oil",
+        "labelSi": null
+      },
+      {
+        "code": "eng.coolant",
+        "section": "Engine",
+        "labelEn": "Coolant",
+        "labelSi": null
+      },
+      {
+        "code": "eng.battery",
+        "section": "Engine",
+        "labelEn": "Battery",
+        "labelSi": null
+      },
+      {
+        "code": "eng.leakage",
+        "section": "Engine",
+        "labelEn": "Leakage",
+        "labelSi": null
+      },
+      {
+        "code": "light.head",
+        "section": "Lights",
+        "labelEn": "Head Lights",
+        "labelSi": null
+      },
+      {
+        "code": "light.brake_ind",
+        "section": "Lights",
+        "labelEn": "Brake & Indicators",
+        "labelSi": null
+      },
+      {
+        "code": "light.reverse",
+        "section": "Lights",
+        "labelEn": "Reverse Light",
+        "labelSi": null
+      },
+      {
+        "code": "light.horn",
+        "section": "Lights",
+        "labelEn": "Horn",
+        "labelSi": null
+      },
+      {
+        "code": "safe.brake_steering",
+        "section": "Safety",
+        "labelEn": "Brake & Steering",
+        "labelSi": null
+      },
+      {
+        "code": "safe.seatbelt",
+        "section": "Safety",
+        "labelEn": "Seat Belt",
+        "labelSi": null
+      },
+      {
+        "code": "safe.extinguisher",
+        "section": "Safety",
+        "labelEn": "Fire Extinguisher",
+        "labelSi": null
+      },
+      {
+        "code": "safe.toolkit",
+        "section": "Safety",
+        "labelEn": "Tool Kit",
+        "labelSi": null
+      },
+      {
+        "code": "safe.dashcam",
+        "section": "Safety",
+        "labelEn": "Dash Camera",
+        "labelSi": null
+      },
+      {
+        "code": "safe.dashcam_chip",
+        "section": "Safety",
+        "labelEn": "Dash Camera Chip",
+        "labelSi": null
+      },
+      {
+        "code": "safe.cleaning",
+        "section": "Safety",
+        "labelEn": "Cleaning Items",
+        "labelSi": null
+      },
+      {
+        "code": "safe.jack",
+        "section": "Safety",
+        "labelEn": "Jack",
+        "labelSi": null
+      },
+      {
+        "code": "safe.grease_jack",
+        "section": "Safety",
+        "labelEn": "Grease Jack",
+        "labelSi": null,
+        "reviewNote": "Verify terminology"
+      },
+      {
+        "code": "doc.insurance",
+        "section": "Documents",
+        "labelEn": "Insurance",
+        "labelSi": null
+      },
+      {
+        "code": "doc.revenue",
+        "section": "Documents",
+        "labelEn": "Revenue License",
+        "labelSi": null
+      },
+      {
+        "code": "doc.emission",
+        "section": "Documents",
+        "labelEn": "Emission Test",
+        "labelSi": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+# Local credentials and provider state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+client_secret*.json
+credentials*.json
+token*.json
+supabase/.temp/
+supabase/.branches/
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Keep signed decisions, client files, backups and live records outside Git.
+private/
+evidence/
+backups/
+exports/
+*.dump
+*.sql.gz
+*.backup
+*.log
+*.pdf
+*.webp
+*.jpg
+*.jpeg
+*.heic
+*.png
+*.csv
+*.xlsx
+
+# Local build and test output
+.DS_Store
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/

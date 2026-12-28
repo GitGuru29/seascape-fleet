@@ -1,0 +1,61 @@
+# Seascape Fleet decision log
+
+## 29 December 2026 · Discovery
+
+The project owner confirmed an empty starting repository and requested one phase per checkpoint. No
+company policies have been approved. The owner authorized the 27 provisional road items for a
+synthetic demo and directed that equipment remain disabled. The
+[implementation plan](../IMPLEMENTATION_PLAN.md) defines the requirements. C01–C11 describe the
+reported process. They do not approve the specific rules below.
+
+**Production is blocked.** Section 2 requires explicit company decisions on A02, A03, A04, A06, A07,
+A10, A11, A15, A16 and A17 plus written acceptance of free-tier risk under A18. Resolve the other
+questions before enabling affected behavior. All decisions below are pending company review.
+
+## Owner review
+
+| ID  | Topic             | Demo proposal                                                                                        | Question for Seascape                                                                          | Status  |
+| --- | ----------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------- |
+| A01 | Fleet and sites   | One site with synthetic road vehicles.                                                               | How many sites and vehicles of each type will join the pilot?                                  | Pending |
+| A02 | Inspection day    | One check per active assigned vehicle per Colombo calendar day.                                      | Which days, holidays, shifts or trips count? What is the cutoff and who grants exemptions?     | Pending |
+| A03 | Assignments       | Supervisors cover assigned vehicles. Juniors see their sites. Seniors and admins see all sites.      | Who assigns vehicles, handles relief shifts and grants cross-site access?                      | Pending |
+| A04 | Photos            | Photos are optional. Each defect needs a remark. Allow up to five photos of 2 MiB each.              | Which items or defects require evidence? What detail, size and count are essential?            | Pending |
+| A05 | Mileage           | Leave kilometres blank if unavailable. Otherwise enter a whole number of zero or more.               | When is mileage mandatory? How should missing readings and equipment hours be handled?         | Pending |
+| A06 | Sign-off          | Select the driver. The signed-in supervisor confirms the check. A checker is optional.               | Is a driver required? Who must sign or co-sign, and which approvals must stay on paper?        | Pending |
+| A07 | Approved forms    | Use 27 provisional road items. Keep heavy equipment disabled.                                        | Can you supply clean blank forms and confirm item wording, Sinhala labels and allowed answers? | Pending |
+| A08 | Defect handling   | Open, under review, resolved, then closed. Company staff determine vehicle fitness.                  | Which defects are critical? Who escalates, resolves, closes and decides vehicle use?           | Pending |
+| A09 | Late reports      | The server sets today's local date. Supervisors cannot backdate a check.                             | Who may record a late or paper inspection and how should the original date be verified?        | Pending |
+| A10 | Retention         | Keep submitted records and evidence. Never delete them automatically.                                | What retention periods, incident holds, archive locations and privacy rules apply?             | Pending |
+| A11 | Employee access   | Admins create individual accounts and verify identity for resets. Supervisors see their own history. | How many people need access by role? Do they have individual emails? Who verifies resets?      | Pending |
+| A12 | Language          | English controls and Unicode remarks. Add Sinhala labels after verification.                         | Who can verify translations? Does the pilot require bilingual controls or just item labels?    | Pending |
+| A13 | Connectivity      | Use an online browser. A failed request must be visible and retryable.                               | Which phones and browsers are used? Where is coverage weak and who manages paper fallback?     | Pending |
+| A14 | Central register  | Mirror records to one private workbook per year. Keep the database authoritative.                    | Who may view the register, edit analysis copies or export reports? Which columns are required? | Pending |
+| A15 | Account ownership | The demo uses simulated files. A dedicated company account would own the live records.               | Which roles control recovery, two-factor authentication, consent and access to each service?   | Pending |
+| A16 | Photo integrity   | Store compressed JPEG or PNG with a checksum and audit trail.                                        | Is a compressed copy sufficient? When must originals be kept and who verifies legibility?      | Pending |
+| A17 | Corrections       | Keep the original. A senior can append a reasoned correction. No void or reopen action.              | Can admins also correct records? Which fields, approvals and replacement rules are allowed?    | Pending |
+| A18 | Cost and recovery | Use free plans with manual backup and paper fallback. No automatic upgrades.                         | Who accepts free plan limits and outages in writing, runs backups and approves future costs?   | Pending |
+
+## Details that affect implementation
+
+- **A01 and A03**. Use two fictitious sites in authorization tests even though the demonstration
+  uses one. Test a vehicle transfer and verify that prior records keep their original site. No
+  executive access to drafts by default.
+- **A02 and A09**. Preserve the expected vehicles for each day. If no schedule exists, report
+  submissions only. Confirm treatment of a draft open at midnight, weekends, holidays and changes of
+  assignment during the day.
+- **A06 and A07**. Confirm whether driver selection is required and what the checker records. A
+  checkbox does not replace a paper signature. The [road checklist](demo-road-v1.json) preserves the
+  English transcription. Verify "Grease Jack" and every N/A rule against a clean blank form. No
+  answers are selected. Equipment needs its own readable form and answer choices.
+- **A15 and A18**. The supplied Google address identifies a proposed account. Recovery custody,
+  delegated access, available storage and consent remain unverified. Confirm company control of
+  GitHub, Supabase, Cloudflare and Google. Discuss the proposed 24-hour loss window and
+  next-business-day recovery target. Neither is guaranteed.
+- **A17**. Section 2 mentions a senior while sections 4.1 and 8.4 also include an admin. Keep the
+  narrower demo proposal pending an explicit company decision.
+
+## Approval history
+
+No company approvals recorded. For each decision, append the ID, agreed wording, effective date,
+approving role and an internal approval reference. Update its status above. Keep the original
+authorization with the company. Record later changes separately so prior decisions can be traced.
