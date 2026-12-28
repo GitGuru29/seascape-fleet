@@ -6,6 +6,7 @@ export type Vehicle = {
   kind: Kind;
   name: string;
   paint: string;
+  site?: string;
   answered: number;
   status: Status;
 };

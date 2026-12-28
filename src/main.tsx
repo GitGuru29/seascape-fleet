@@ -1,3 +1,5 @@
+import type { Connect } from "./features/auth/provider";
+import { localConfig } from "./features/auth/provider";
 import { StrictMode } from "react";
 import { BrowserRouter, HashRouter } from "react-router-dom";
 import { createRoot } from "react-dom/client";
@@ -6,6 +8,7 @@ import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import "./styles/main.css";
+import "./styles/management.css";
 import { AuthLayout } from "./layouts/AuthLayout";
 
 const root = createRoot(document.getElementById("root")!);
@@ -19,6 +22,26 @@ if (import.meta.env.MODE === "demo") {
       </Router>
     </StrictMode>,
   );
+} else if (import.meta.env.DEV && import.meta.env.MODE === "pilot") {
+  const config = localConfig(
+    import.meta.env.VITE_SUPABASE_URL,
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  );
+  if (config) {
+    const sdk = "/.local-sdk/auth.js";
+    const { connect }: { connect: Connect } = await import(/* @vite-ignore */ sdk);
+    const { Pilot } = await import("./features/auth/Pilot");
+    root.render(
+      <StrictMode>
+        <BrowserRouter>
+          <Pilot auth={connect(config.url, config.key)} config={config} />
+        </BrowserRouter>
+      </StrictMode>,
+    );
+  } else
+    root.render(
+      <main className="empty">Set the local Supabase URL and public key in .env.local.</main>,
+    );
 } else {
   root.render(
     <StrictMode>

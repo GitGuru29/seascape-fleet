@@ -1,0 +1,136 @@
+import { z } from "zod";
+import type { Provider } from "./provider";
+import {
+  empty,
+  profile,
+  schemas,
+  pageSize,
+  type Entity,
+  type Directory,
+  type Row,
+  type Profile,
+  type Write,
+} from "../administration/records";
+const fields = {
+  profiles: "id,version,display_name,role,active,must_change_password,site_memberships(site_id)",
+  sites: "id,version,name,active,active_from,active_until",
+  vehicles: "id,version,site_id,registration,category,active,active_from,active_until",
+  drivers: "id,version,site_id,display_name,employee_code,active,active_from,active_until",
+  assignments: "id,version,supervisor_id,vehicle_id,valid_from,valid_until,cancelled_at",
+};
+const receipt = z.object({ temporaryPassword: z.string().optional(), id: z.uuid() });
+export function apiFor(
+  config: { url: string; key: string },
+  auth: Provider,
+  userId: string,
+  expire: () => void,
+) {
+  async function request(path: string, body?: unknown) {
+    const session = await auth.session();
+    if (!session || session.userId !== userId) {
+      expire();
+      throw new Error("Session expired.");
+    }
+    const res = await fetch(config.url + path, {
+      headers: {
+        apikey: config.key,
+        Authorization: "Bearer " + session.token,
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(25000),
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+    }).catch(() => {
+      throw new Error("Connection interrupted. Refresh to check whether the change was saved.");
+    });
+    if (res.status === 401) {
+      expire();
+      throw new Error("Session expired.");
+    }
+    const result = await res.json().catch(() => null);
+    if (!res.ok)
+      throw new Error(
+        body && typeof result?.error?.message === "string"
+          ? result.error.message
+          : "Access unavailable. Refresh or sign in again.",
+      );
+    return result as unknown;
+  }
+  async function getProfile() {
+    const rows = profile
+      .array()
+      .parse(
+        await request(
+          "/rest/v1/profiles?select=id,display_name,role,active,must_change_password,version&id=eq." +
+            userId +
+            "&limit=1",
+        ),
+      );
+    if (!rows[0]?.active) {
+      expire();
+      throw new Error("This account is not active.");
+    }
+    return rows[0];
+  }
+  async function list(table: Entity, offset: number, limit: number, filter = "") {
+    const rows = await request(
+      "/rest/v1/" +
+        table +
+        "?select=" +
+        fields[table] +
+        "&order=id.asc&limit=" +
+        limit +
+        "&offset=" +
+        offset +
+        filter,
+    );
+    return schemas[table].array().parse(rows);
+  }
+  async function read(actor: Profile, table: Entity, page: number, optionPages: number) {
+    const rows = await list(table, page * pageSize, pageSize + 1);
+    const data: Directory = { ...empty, [table]: rows.slice(0, pageSize) };
+    // References are fetched only where needed and in explicit, bounded pages.
+    const refs: Entity[] = [];
+    if (table !== "sites") refs.push("sites");
+    if (table === "assignments") {
+      refs.push("vehicles");
+      if (actor.role === "admin" || actor.role === "senior") refs.push("profiles");
+      else if (actor.role === "supervisor") data.profiles = [{ ...actor, site_memberships: [] }];
+    }
+    let moreOptions = false;
+    for (const ref of refs) {
+      const options: Row[] = [];
+      for (let index = 0; index < optionPages; index++) {
+        const values = await list(
+          ref,
+          index * 99,
+          100,
+          ref === "profiles" ? "&role=eq.supervisor" : "",
+        );
+        options.push(...values.slice(0, 99));
+        if (values.length < 100) break;
+        if (index === optionPages - 1) moreOptions = true;
+      }
+      Object.assign(data, { [ref]: options });
+    }
+    return { data, hasNext: rows.length > pageSize, moreOptions };
+  }
+  const write: Write = async (change) => {
+    const result = receipt.parse(
+      await request(
+        "/functions/v1/" + ("entity" in change ? "fleet-mutate" : "admin-users"),
+        change,
+      ),
+    );
+    return result.temporaryPassword ? { temporaryPassword: result.temporaryPassword } : {};
+  };
+  return {
+    getProfile,
+    read,
+    write,
+    changePassword: (temporaryPassword: string, newPassword: string) =>
+      request("/functions/v1/change-password", { temporaryPassword, newPassword }),
+  };
+}
+export type Api = ReturnType<typeof apiFor>;

@@ -50,7 +50,7 @@ function VehicleDetails({
         </div>
         <div>
           <dt>Site</dt>
-          <dd>Demo depot</dd>
+          <dd>{item.site ?? "Demo depot"}</dd>
         </div>
         {showStatus && (
           <>
@@ -87,7 +87,13 @@ const titles: Record<View, string> = {
   records: "Submitted inspections",
 };
 
-export function Fleet({ view }: { view: View }) {
+export function Fleet({
+  view,
+  assigned = vehicles,
+}: {
+  view: View;
+  assigned?: readonly Vehicle[];
+}) {
   const [today, setToday] = useState(() => dayLabel(new Date()));
   useEffect(() => {
     const timer = window.setInterval(() => setToday(dayLabel(new Date())), 60_000);
@@ -99,8 +105,11 @@ export function Fleet({ view }: { view: View }) {
   const isToday = view === "today";
   const directory = view === "directory";
   const own = isToday || view === "history";
-  const dataset =
-    directory || isToday ? vehicles : vehicles.filter((v) => v.status === "Submitted");
+  const dataset = isToday
+    ? assigned
+    : directory
+      ? vehicles
+      : vehicles.filter((v) => v.status === "Submitted");
   const rows = filterFleet(dataset, filter, query);
   return (
     <>
@@ -177,7 +186,7 @@ export function Fleet({ view }: { view: View }) {
         {!rows.length && (
           <div className="empty">
             <Search aria-hidden />
-            <h2>No matching vehicles</h2>
+            <h2>{dataset.length ? "No matching vehicles" : "No assigned vehicles today"}</h2>
             <button
               onClick={() => {
                 setQuery("");
@@ -189,7 +198,7 @@ export function Fleet({ view }: { view: View }) {
           </div>
         )}
         <p className="footnote">
-          Read-only demo ·{" "}
+          Sample inspections ·{" "}
           {isToday ? "Select a vehicle to view its details." : "All records are fictional."}
         </p>
       </section>

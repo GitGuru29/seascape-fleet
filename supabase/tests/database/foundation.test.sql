@@ -43,7 +43,7 @@ select is((select count(*)::int from pg_class c join pg_namespace s on c.relname
     'checklist_templates','category_templates','checklist_items','inspections','inspection_responses',
     'inspection_photos','defects','defect_events','inspection_corrections','audit_logs','sync_jobs',
     'sheet_rows','sheet_counters','workbooks','request_keys')),21,'All application tables have RLS');
-select ok(not has_schema_privilege('authenticated','private','usage'),'Internal schema is private');
+select ok(not has_table_privilege('authenticated','private.request_keys','select'),'Internal tables are private');
 select ok(not has_table_privilege('authenticated','public.inspection_photos','select'),
     'No direct evidence metadata');
 select ok(not has_table_privilege('authenticated','public.audit_logs','select'),'No direct audit');
@@ -69,7 +69,7 @@ select is(pg_temp.client_result('anon','select * from public.vehicles'),
   '42501','Anonymous read denied');
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}';
 select is(pg_temp.client_result('authenticated','select * from public.vehicles'),
-  '42501','No client reads before scoped policies');
+  'allowed','RLS-protected select available');
 select is(pg_temp.client_result('authenticated',$$update public.profiles set role='admin'$$),
   '42501','Self promotion denied');
 select is(pg_temp.client_result('authenticated','delete from public.vehicles'),

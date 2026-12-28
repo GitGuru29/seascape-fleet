@@ -38,3 +38,15 @@ enabled = false
 
 [analytics]
 enabled = false
+
+[functions.admin-users]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.fleet-mutate]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.change-password]
+verify_jwt = true
+import_map = "./functions/deno.json"

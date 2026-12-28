@@ -27,3 +27,28 @@ test("the local API exposes only public and has no open enrollment or automatic 
   assert.match(config, /^enable_anonymous_sign_ins = false$/m);
   assert.match(config, /\[db.seed\]\s+enabled = false/);
 });
+
+test("authorization migration explicitly limits all public RPCs and exposes no client writes", () => {
+  const sql = readFileSync("supabase/migrations/0002_authorization.sql", "utf8");
+  const rpcs = [...sql.matchAll(/create function public\.(\w+)\(/g)].map((m) => m[1]);
+  const revoke = sql.match(
+    /revoke all on function public\.staff_context[\s\S]+?from public,anon,authenticated;/,
+  )?.[0];
+  const grant = sql.match(
+    /grant execute on function public\.staff_context[\s\S]+?to service_role;/,
+  )?.[0];
+  assert.equal(rpcs.length, 7);
+  for (const rpc of rpcs) {
+    assert.ok(revoke?.includes("public." + rpc + "("), rpc);
+    assert.ok(grant?.includes("public." + rpc + "("), rpc);
+  }
+  assert.doesNotMatch(
+    sql,
+    /create policy [^;]+for (?:insert|update|delete|all)|grant (?:insert|update|delete)/i,
+  );
+  const policies = [...sql.matchAll(/^create policy (.+)$/gm)];
+  assert.equal(policies.length, 14);
+  assert.ok(policies.every((p) => p[0].includes("for select to authenticated")));
+  assert.match(sql, /s\.created_at>=p\.valid_after/);
+  assert.match(sql, /role_of_me\(\)='supervisor' and i.supervisor_id=auth\.uid\(\)/);
+});

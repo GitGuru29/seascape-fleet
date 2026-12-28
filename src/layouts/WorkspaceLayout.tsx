@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, CircleHelp, FlaskConical, Menu, PanelLeft, X, MapPin } from "lucide-react";
+import {
+  ChevronDown,
+  LogIn,
+  CircleHelp,
+  FlaskConical,
+  Menu,
+  PanelLeft,
+  X,
+  MapPin,
+} from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Brand } from "../components/Brand";
 import { Dialog } from "../components/Dialog";
@@ -36,6 +45,10 @@ function Navigation({ workspace, close }: { workspace: Workspace; close?: () => 
         ))}
       </nav>
       <div className="sidebar-bottom">
+        <NavLink to="/login" onClick={close} className="help">
+          <LogIn size={18} aria-hidden />
+          Sign-in preview
+        </NavLink>
         <button className="help" onClick={() => setHelp(true)}>
           <CircleHelp size={18} aria-hidden />
           Demo guide
@@ -54,8 +67,8 @@ function Navigation({ workspace, close }: { workspace: Workspace; close?: () => 
             and open the 27-item road checklist.
           </p>
           <p>
-            These records are fictional. There is no sign-in, data entry or submission in this
-            preview.
+            Use Administrator to manage test accounts and assignments. All changes reset when you
+            reload. No credentials or inspections are submitted.
           </p>
         </Dialog>
       )}

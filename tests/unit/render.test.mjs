@@ -21,10 +21,10 @@ test("the preview routes render their own workspace with explicit demo labeling"
     "/supervisor/history": "Inspection history",
     "/supervisor/checklist": "Road checklist",
     "/executive": "Fleet overview",
-    "/executive/vehicles": "Vehicles",
+    "/executive/vehicles": "Fleet management",
     "/executive/inspections": "Submitted inspections",
     "/admin/users": "Users",
-    "/admin/fleet": "Vehicles",
+    "/admin/fleet": "Fleet management",
     "/admin/templates": "Road checklist",
   };
   for (const [path, title] of Object.entries(routes)) {
@@ -52,10 +52,13 @@ test("checklist preview keeps six groups and 27 read-only labels", () => {
   assert.doesNotMatch(html, /<input|<textarea/);
 });
 
-test("login and unknown paths never render sample data or accept credentials", () => {
-  assert.match(render("/login"), /Sign-in is unavailable/);
+test("sign-in walkthrough locks sample fields and missing paths reveal no data", () => {
+  const preview = render("/login");
+  assert.match(preview, /Local walkthrough/);
+  assert.equal(preview.match(/readOnly/gi)?.length, 2);
+  assert.doesNotMatch(preview, /DEMO-00/);
   assert.match(render("/unknown"), /Page unavailable/);
-  for (const path of ["/login", "/unknown"]) assert.doesNotMatch(render(path), /DEMO-00|<input/);
+  assert.doesNotMatch(render("/unknown"), /DEMO-00|<input/);
 });
 
 test("default production bundle excludes operational templates, demo records and secrets", async () => {
@@ -69,4 +72,31 @@ test("default production bundle excludes operational templates, demo records and
     scripts,
     /DEMO-00|Grease Jack|Preview workspace|GOOGLE_REFRESH_TOKEN|SERVICE_ROLE_KEY|sb_secret_/,
   );
+});
+
+test("admin preview is editable while the executive workspace cannot manage accounts", () => {
+  const admin = render("/admin/users");
+  assert.match(admin, /Add <!-- -->account|Add account/);
+  assert.match(admin, /Disable Supervisor 02/);
+  assert.doesNotMatch(admin, /Disable Administrator 01/);
+  const senior = render("/executive/vehicles");
+  assert.match(senior, /Add vehicle/);
+  assert.doesNotMatch(senior, /\/admin\/users/);
+});
+
+test("real sign-in and first-password screens have labeled fields without preview switching or signup", async () => {
+  await build({
+    build: { ssr: "src/features/auth/Credentials.tsx", outDir: "test-results/pilot" },
+    logLevel: "error",
+  });
+  const { Credentials } = await import("../../test-results/pilot/Credentials.js");
+  const login = renderToStaticMarkup(createElement(Credentials, { submit: async () => {} }));
+  const change = renderToStaticMarkup(
+    createElement(Credentials, { submit: async () => {}, change: true }),
+  );
+  assert.match(login, /type="email"/);
+  assert.match(login, /type="password"/);
+  assert.doesNotMatch(login, /Preview workspace|sign up|register|DEMO-/i);
+  assert.match(change, /Temporary password/);
+  assert.equal(change.match(/type="password"/g)?.length, 3);
 });

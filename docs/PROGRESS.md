@@ -95,3 +95,47 @@ Run the browser checks and disposable local Supabase verification with a working
 Docker and CLI. Confirm the generated schema and address any failures before marking Phase 1
 verified. Phase 2 will implement individual accounts, scoped authorization and fleet administration.
 T01–T35 and company sign-off remain open. No push of Phase 1 or deployment has been performed.
+
+## Phase 2 · Accounts and fleet administration · 29 December 2026
+
+**Implemented for local review. T01–T06 remain open pending live verification.**
+
+### Changes
+
+- FR01–FR03 now have individual sign-in, first-password change, logout and session handling, admin
+  account creation, reset, role and site scope, disable, and paginated fleet management. The demo
+  simulates edits and first sign-in. The local Supabase mode uses authenticated reads and
+  server-only writes. Deployment remains locked. The provisional checklist is unchanged.
+- Migration `0002_authorization.sql` adds active periods, versions, assignment cancellation,
+  credential state, a staff request counter, read policies, a protected audit trail and restricted
+  transactional functions. It includes checks for current sessions, roles, ownership, assignment
+  overlap, retries, stale versions and loss of admin access. No migration was applied here.
+- Three POST Edge Functions implement `admin-users`, `change-password` and `fleet-mutate`. They
+  verify the caller with Auth, limit request sizes, validate inputs and use service-only
+  `staff_context`, `begin_provision`, `admin_change_scope`, `password_begin`, `password_finish`,
+  `account_remediation` and `fleet_mutate`. Credential changes can require administrator recovery if
+  Auth and the database disagree.
+- Added rollback-only pgTAP fixtures and a separate local integration test using non-service access
+  tokens for permission assertions. T04 inspection creation, T05 evidence and export endpoints will
+  need further tests in the phases introducing those endpoints.
+
+### Verification
+
+| Command or inspection                                                          | Observed result                                                                                                                                                          |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm ci --offline --no-audit --no-fund`                                        | 145 packages installed. Optional fsevents script warning. No live registry audit.                                                                                        |
+| `npm run format`, `npm run check`                                              | Formatting, lint, 28 Node tests, strict TypeScript and production build passed. Includes mock Edge and static SQL checks.                                                |
+| `deno fmt supabase/functions`, `npm run check:edge`                            | Deno formatting, lint and type checks passed for three entry points using locally installed dependencies.                                                                |
+| `npm run build:demo`, `node --check` on extracted script                       | Standalone HTML built. Module syntax passed. Checked for expected UI strings, external resource tags and privileged credential markers.                                  |
+| `bash -n scripts/bootstrap-local.sh`, `node --check scripts/local-fixture.mjs` | Passed syntax checks. No administrator provisioned.                                                                                                                      |
+| Python TOML parse and pgTAP plan counts                                        | Verified the local API schema, enrollment settings and JWT settings. 12 foundation and 29 authorization assertions defined. No SQL execution.                            |
+| `npm run check:discovery`                                                      | Formatting, lint, type checking and 3 discovery tests passed.                                                                                                            |
+| `npm run test:e2e`                                                             | Chrome closed during startup with TargetCloseError before assertions. Four browser widths and interactions remain unverified.                                            |
+| `npm run db:check`, `npm run test:local` in offline mode                       | CLI unavailable in cache. Stack startup and status failed. Docker socket access denied. No clean reset, pgTAP, generated types or live Auth, Edge and REST verification. |
+| `npm run sdk:local`                                                            | Registry DNS failed for the pinned Auth SDK. The SDK bundle and local pilot login remain unverified.                                                                     |
+
+### Next task
+
+Verify the local stack, browser and SDK using the [setup instructions](../README.md). Resolve any
+failures before signing off T01–T06. Phase 3 will add server drafts, the provisional road checklist,
+transactional submission and history. No production approvals, cloud changes or deployment.

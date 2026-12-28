@@ -80,3 +80,27 @@ These choices apply to the engineering preview only. All 18 company decisions re
   Library, Playwright and the Supabase CLI were unavailable locally. Revisit the planned test stack
   when registry access is available. Use the pinned CLI for local reset and type generation. Do not
   fabricate database types.
+
+## 29 December 2026 · Phase 2 engineering decisions
+
+These rules are local test assumptions. The company has yet to approve A01–A18.
+
+- The editable preview holds only synthetic records in memory. A separate development mode connects
+  to loopback Supabase and has no workspace selector. No cloud URL is accepted. The standard build
+  stays locked. The provisional road list remains read-only.
+- For A03, local assignment dates are inclusive in Colombo. Concurrent assignments on the same
+  vehicle are rejected. Cancel a current assignment before transferring its vehicle. Preserve
+  cancelled rows and prior values in audit history. Supervisors retain their own submitted history
+  after transfer. Junior access to historical records uses the captured site.
+- Administrators manage users and site membership. Senior executives can edit the fleet and see
+  active supervisors for assignments. Self-administration is blocked in these flows. No public
+  enrollment, invitations or automatic reset email. A11 still requires company approval.
+- Limit operational reads to an active database profile with a current Auth session. Require fresh
+  sign-in after password change. Keep browser session and query data in memory. Reserve an account
+  creation key before calling Auth. Never replay temporary credentials. On a lost creation response,
+  inspect Auth and the profile, then reset after identity checks. A ban or incomplete profile may
+  require privileged operator remediation. Retain the audit trail.
+- The SDK for local sign-in is pinned separately in `scripts/local-auth.ts` and bundled by Deno.
+  Registry access was unavailable in the development sandbox. The regular frontend checks use the
+  provider interface and mocks. Validate the SDK, live Auth and database-generated types before
+  treating this as an operational login.

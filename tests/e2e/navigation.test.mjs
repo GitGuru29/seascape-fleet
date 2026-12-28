@@ -34,7 +34,9 @@ test(
     });
     for (const width of [320, 375, 768, 1440]) {
       await page.setViewport({ width, height: 860 });
-      await page.goto(pathToFileURL("dist-demo/preview.html").href + "#/supervisor");
+      await page.goto(
+        pathToFileURL("dist-demo/preview.html").href + "?viewport=" + width + "#/supervisor",
+      );
       await page.waitForSelector("button.vehicle");
       assert.equal(await page.$$eval(".vehicle", (all) => all.length), 6);
       assert.equal(
@@ -59,8 +61,36 @@ test(
       assert.equal(await page.$$eval("details li", (all) => all.length), 27);
       await page.select("select", "admin");
       await page.waitForSelector('a[href="#/admin/users"]');
+      await page.waitForSelector(".fleet-tabs");
+      await page.click(".fleet-tabs button:nth-child(3)");
+      await page.click(".directory .heading-row .primary");
+      await page.waitForSelector('dialog[open] input[name="name"]');
+      const site = "Site " + width;
+      await page.type('input[name="name"]', site);
+      await page.click('dialog[open] button[type="submit"]');
+      await page.waitForFunction(
+        (s) => document.querySelector(".directory-table")?.textContent.includes(s),
+        {},
+        site,
+      );
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (width <= 900) await page.click('[aria-label="Open menu"]');
+      await page.click(nav + ' a[href="#/admin/users"]');
+      await page.waitForSelector('[aria-label="Disable Supervisor 02"]');
+      await page.click('[aria-label="Disable Supervisor 02"]');
+      await page.waitForSelector('dialog[open] input[type="checkbox"]');
+      await page.click('dialog[open] button[type="button"]');
+      await page.waitForSelector("dialog[open]", { hidden: true });
+      assert.ok(await page.$('[aria-label="Disable Supervisor 02"]'));
       await page.select("select", "executive");
       await page.waitForSelector('a[href="#/executive/vehicles"]');
+      if (width <= 900) await page.click('[aria-label="Open menu"]');
+      await page.click(nav + ' a[href="#/login"]');
+      await page.waitForSelector('.credentials input[type="email"][readonly]');
+      await page.click(".credentials .primary");
+      await page.waitForSelector('.credentials input[name="repeat"][readonly]');
+      await page.click(".credentials .primary");
+      await page.waitForSelector("button.vehicle");
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);

@@ -2,9 +2,9 @@
 
 Private fleet inspections for Seascape Logistics (Pvt) Ltd.
 
-**Phase 1 · Foundation** includes a read-only local preview. All six illustrated vehicles and their
-inspection statuses are synthetic. Company approvals, authentication, data entry and integrations
-remain pending. The default build shows a restricted-access page.
+**Phase 2 · Accounts and fleet administration** is ready for local review. The demo uses only
+synthetic data. The separate Supabase development mode still needs live authorization and browser
+tests. Company approvals remain open. The standard build stays locked.
 
 ## Run the preview
 
@@ -16,26 +16,31 @@ npm ci
 npm run dev
 ```
 
-Open [the local site](http://127.0.0.1:5173/). Search for a truck or vehicle ID, filter by
-inspection status and select a card. Open the provisional road checklist to explore its six
-sections. Use the profile selector to preview the executive and administrator layouts. The selector
-changes the fictional view only.
+Open [the local site](http://127.0.0.1:5173/). To review without a server, use `npm run build:demo`
+and open `dist-demo/preview.html`. Keep this file local.
 
-For a visual review without a local server, run `npm run build:demo` and open
-`dist-demo/preview.html` in a browser. This file contains the example UI, bundled fonts and
-illustrations. It never reads or stores records. Keep it local. The operational website will require
-a connection.
+1. In the profile selector, choose **Administrator**. Open **Fleet** to add a site, vehicle or
+   driver. In **Assignments**, cancel an assignment for Supervisor 01. Switch to **Supervisor** and
+   check that the vehicle has disappeared from today's fleet.
+2. In **Users**, try changing a junior executive's site access. Use fictional addresses ending in
+   `.invalid` when adding accounts. Demo changes stay in memory until reload.
+3. Select **Sign-in preview** to step through first sign-in using read-only, randomly generated
+   examples. The preview sends no credentials. The profile selector changes the simulated role.
+4. The 27 road items and inspection history are read-only examples. Equipment, inspection entry,
+   Google services and production login remain disabled.
 
 ## Run checks
 
-| Command                   | Scope                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| `npm run format`          | Format source, scripts and frontend tests                                             |
-| `npm run check`           | Format check, lint, unit and server-rendered route tests, strict TS and Vite build    |
-| `npm run check:discovery` | Deno 2 checks for decision coverage and transcription against the plan                |
-| `npm run test:e2e`        | Build the visual preview and exercise navigation and filters in Chrome at four widths |
-| `npm run ci`              | Discovery, application and browser checks in sequence on a local runner               |
-| `npm run build`           | Build the restricted page into `dist/` without the demo records                       |
+| Command                   | Scope                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run format`          | Format source, scripts and frontend tests                                          |
+| `npm run check`           | Format check, lint, unit and server-rendered route tests, strict TS and Vite build |
+| `npm run check:discovery` | Deno 2 checks for decision coverage and transcription against the plan             |
+| `npm run test:e2e`        | Exercise the demo, admin edits and sign-in walkthrough in Chrome at four widths    |
+| `npm run check:edge`      | Check formatting, lint and TypeScript for all three Edge Functions with Deno       |
+| `npm run test:local`      | Run local Auth, REST and Edge integration tests against a disposable stack         |
+| `npm run ci`              | Discovery, Edge, application and browser checks in sequence on a local runner      |
+| `npm run build`           | Build the restricted page into `dist/` without the demo records                    |
 
 The browser test uses local Chrome. Set `CHROME_PATH` if it is installed outside the default macOS
 or Linux location. No hosted runner or deployment is configured.
@@ -45,9 +50,8 @@ or Linux location. No hosted runner or deployment is configured.
 [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
 [2.75.0](https://github.com/supabase/cli/releases/tag/v2.75.0) is invoked with npx. It needs
 registry access on first use, a working Docker engine and local images. The
-[local configuration](supabase/config.toml) disables public sign-up and seeding. The initial
-migration enables RLS and revokes client privileges. Scoped read policies and transactional RPCs
-follow in later phases.
+[local configuration](supabase/config.toml) disables public sign-up and seeding. The two migrations
+enable row-level security, grant scoped reads and restrict business writes to server functions.
 
 Use a disposable local stack. **Reset replaces the local database** and removes local records. The
 commands target this project on the local machine.
@@ -63,6 +67,37 @@ npm run db:types
 back. Type generation replaces `src/types/database.generated.ts` only after successful output from
 the local schema. No production project linking or secrets are needed. Do not deploy the current
 build or publish demo templates.
+
+## Try individual accounts against local Supabase
+
+This path requires the disposable local database above, Deno 2 with browser bundling support,
+registry access and a working Supabase CLI. It accepts only the API at `http://127.0.0.1:54321`. Use
+synthetic identities and throwaway credentials throughout. Run the following after
+`npm run db:check` succeeds.
+
+1. In one terminal run `npm run functions:local` and leave it running. Its environment example lists
+   only the two development origins.
+2. In another terminal run `npm run test:local`. It creates synthetic Auth accounts and records that
+   remain in the disposable database until its next reset. Permission checks use individual access
+   tokens. Local setup uses privileged credentials in the setup process only.
+3. Run `npm run admin:local`. The hidden prompt expects a temporary password of at least 12
+   characters and at most 72 bytes. Note the generated administrator email. The script creates
+   `.env.local` with the loopback URL and local anonymous key only if the file is absent. For an
+   existing file, check the two public values against `.env.example`. Never put a service key in
+   Vite.
+4. Stop any demo server on port 5173. Run `npm run dev:pilot` to bundle the pinned Supabase Auth
+   client and open [local sign-in](http://127.0.0.1:5173/login). Change the temporary credential,
+   then sign in again. Reloading clears the in-memory session.
+5. Try the **Fleet** and **Users** screens. Account creation and reset return a temporary credential
+   once. If a response is lost, check the account and use a fresh administrator reset after
+   verifying the identity. An interrupted credential change can leave a two-minute lock before
+   another reset. Check the local Auth user and the audit trail for interrupted setup. For an
+   inaccessible test stack, restart with a clean disposable database.
+
+The browser sends user tokens for scoped reads. All operational mutations go through `admin-users`,
+`fleet-mutate` or `change-password`. The local Auth SDK build and database tests are separate from
+the mock tests in `npm run check`. See the [verification record](docs/PROGRESS.md) before relying on
+any authorization behavior.
 
 ## Project references
 

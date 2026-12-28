@@ -1,0 +1,221 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handler, type Operation } from "../../supabase/functions/_shared/handler.ts";
+import { accounts, fleet, password } from "../../supabase/functions/_shared/contracts.ts";
+import { localConfig } from "../../src/features/auth/provider.ts";
+
+const id = () => crypto.randomUUID();
+const actor = id(),
+  target = id(),
+  session = id();
+const config = {
+  url: "http://127.0.0.1:54321",
+  anon: id(),
+  service: id(),
+  origins: ["http://127.0.0.1:5173"],
+};
+const bearer = () => [id(), btoa(JSON.stringify({ session_id: session })), id()].join(".");
+const create = {
+  action: "create",
+  idempotencyKey: id(),
+  email: "test@example.invalid",
+  displayName: "Test supervisor",
+  role: "supervisor",
+  scope: [],
+};
+const reset = { action: "reset", userId: target, version: 1, idempotencyKey: id() };
+const site = {
+  action: "create",
+  idempotencyKey: id(),
+  entity: "sites",
+  data: { name: "Test depot", active: true, activeFrom: "2026-12-29", activeUntil: null },
+};
+type Call = { path: string; body: Record<string, unknown> };
+function mock(
+  operation: Operation,
+  respond: (call: Call) => Response | undefined = () => undefined,
+) {
+  const calls: Call[] = [];
+  const route = handler(operation, config, async (url, init) => {
+    const path = url.slice(config.url.length);
+    const body = JSON.parse(String(init.body ?? "{}"));
+    const call = { path, body };
+    calls.push(call);
+    const supplied = respond(call);
+    if (supplied) return supplied;
+    if (path === "/auth/v1/user")
+      return Response.json({ id: actor, email: "test@example.invalid" });
+    if (path.includes("grant_type"))
+      return Response.json({ user: { id: actor }, access_token: bearer() });
+    if (path.endsWith("begin_provision")) return Response.json({ reserved: true });
+    if (path.endsWith("staff_context")) return Response.json({ role: "admin" });
+    return Response.json({ id: target, version: 2 });
+  });
+  return {
+    calls,
+    send: (data: unknown, token = bearer(), origin = config.origins[0]!, method = "POST") =>
+      route(
+        new Request(config.url + "/functions/v1/" + operation, {
+          method,
+          headers: {
+            origin,
+            Authorization: token ? "Bearer " + token : "",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(data),
+        }),
+      ),
+  };
+}
+
+test("T01 missing/expired identity and disallowed origins return safe, uncached responses", async () => {
+  const { calls, send } = mock("admin-users", () =>
+    Response.json({ message: config.service }, { status: 401 }),
+  );
+  assert.equal((await send(create, "")).status, 401);
+  assert.equal((await send(create, bearer(), "https://outside.invalid")).status, 403);
+  assert.equal(calls.length, 0);
+  const expired = await send(create);
+  assert.equal(expired.status, 401);
+  assert.equal(expired.headers.get("Cache-Control"), "private, no-store");
+  assert.ok(!(await expired.text()).includes(config.service));
+  assert.equal(calls.length, 1);
+});
+test("T02/T04 client identity overrides, role changes, unknown fields and malformed dates are rejected", async () => {
+  const endpoint = mock("admin-users");
+  assert.equal((await endpoint.send({ ...create, actorId: actor })).status, 422);
+  assert.equal((await endpoint.send({ ...create, displayName: "x".repeat(17000) })).status, 422);
+  assert.ok(!endpoint.calls.some((c) => c.path.includes("/admin/")));
+  assert.equal(accounts.safeParse({ ...create, role: "junior" }).success, false);
+  assert.equal(accounts.safeParse({ ...create, scope: [id()] }).success, false);
+  assert.equal(
+    fleet.safeParse({ ...site, data: { ...site.data, activeUntil: "2026-02-30" } }).success,
+    false,
+  );
+  assert.equal(
+    fleet.safeParse({ ...site, data: { ...site.data, activeUntil: "2025-01-01" } }).success,
+    false,
+  );
+  assert.equal(fleet.safeParse({ ...site, role: "senior" }).success, false);
+  assert.equal(fleet.safeParse({ ...site, entity: "profiles" }).success, false);
+  assert.equal(password.safeParse({ newPassword: actor, temporaryPassword: actor }).success, false);
+});
+test("T02/T03 supervisor and inactive/pending access stop before staff side effects", async () => {
+  for (const op of ["admin-users", "fleet-mutate"] as const) {
+    for (const context of [
+      Response.json({ role: "supervisor" }),
+      Response.json({ code: "42501" }, { status: 403 }),
+    ]) {
+      const { calls, send } = mock(op, (c) =>
+        c.path.endsWith("staff_context") ? context : undefined,
+      );
+      assert.equal((await send(op === "admin-users" ? create : site)).status, 403);
+      assert.equal(calls.length, 2);
+    }
+  }
+});
+test("verified identity is forwarded to the restricted RPC and provider secrets are excluded", async () => {
+  const { send, calls } = mock("admin-users");
+  const response = await send(create);
+  const result = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(result.temporaryPassword.length >= 24);
+  const scope = calls.find((c) => c.path.endsWith("admin_change_scope"))!;
+  assert.equal(scope.body.p_actor, actor);
+  assert.equal(scope.body.p_session, session);
+  assert.ok(!JSON.stringify(scope).includes(result.temporaryPassword));
+  assert.ok(!JSON.stringify(scope).includes(create.email));
+});
+test("duplicate provisioning requests never reach Auth Admin or issue a second password", async () => {
+  for (const response of [
+    Response.json({ id: target, replayed: true }),
+    Response.json({ code: "40001" }, { status: 500 }),
+  ]) {
+    const { send, calls } = mock("admin-users", (c) =>
+      c.path.endsWith("begin_provision") ? response : undefined,
+    );
+    const result = await send(create);
+    assert.equal(result.status, 409);
+    assert.ok(!calls.some((c) => c.path.includes("/admin/")));
+    assert.ok(!JSON.stringify(calls).includes(create.email));
+    assert.ok(!(await result.text()).includes("temporaryPassword"));
+  }
+});
+test("failed provisioning bans the new Auth identity and records remediation", async () => {
+  const { send, calls } = mock("admin-users", (c) =>
+    c.path.endsWith("admin_change_scope")
+      ? Response.json({ code: "42501" }, { status: 403 })
+      : undefined,
+  );
+  const r = await send(create);
+  assert.equal(r.status, 503);
+  assert.ok(calls.some((c) => c.path.endsWith(target) && c.body.ban_duration));
+  assert.ok(calls.at(-1)?.path.endsWith("account_remediation"));
+  assert.ok(!(await r.text()).includes("temporaryPassword"));
+});
+test("admin resets and disable block profile access before Auth calls, no reset replay", async () => {
+  for (const action of ["disable", "reset"]) {
+    const { send, calls } = mock("admin-users");
+    assert.equal((await send({ ...reset, action })).status, 200);
+    assert.ok(calls[2]?.path.endsWith("admin_change_scope"));
+    assert.ok(calls[3]?.path.endsWith(target));
+    if (action === "reset") assert.ok(calls[4]?.path.endsWith("password_finish"));
+  }
+  const { send, calls } = mock("admin-users", (c) =>
+    c.path.endsWith("admin_change_scope") ? Response.json({ replayed: true }) : undefined,
+  );
+  assert.equal((await send(reset)).status, 409);
+  assert.ok(!calls.some((c) => c.path.includes("/admin/")));
+});
+test("password changes require verified current credentials matching the signed-in user", async () => {
+  const body = { temporaryPassword: id(), newPassword: id() };
+  const denied = mock("change-password", (c) =>
+    c.path.includes("grant_type")
+      ? Response.json({ user: { id: target }, access_token: bearer() })
+      : undefined,
+  );
+  assert.equal((await denied.send(body)).status, 403);
+  assert.ok(!denied.calls.some((c) => c.path.endsWith("password_begin")));
+  const ok = mock("change-password");
+  assert.equal((await ok.send(body)).status, 200);
+  assert.deepEqual(
+    ok.calls.slice(3).map((c) => c.path),
+    [
+      "/rest/v1/rpc/password_begin",
+      "/auth/v1/user",
+      "/rest/v1/rpc/password_finish",
+      "/auth/v1/logout?scope=local",
+    ],
+  );
+  const failed = mock("change-password", (c) =>
+    c.path.endsWith("password_finish") ? Response.json({}, { status: 503 }) : undefined,
+  );
+  assert.equal((await failed.send(body)).status, 503);
+  assert.ok(failed.calls.some((c) => c.path.endsWith("account_remediation")));
+});
+test("fleet endpoint rechecks service errors and sanitizes conflicts", async () => {
+  for (const [code, status] of [
+    ["40001", 409],
+    ["23P01", 409],
+    ["42501", 403],
+    ["P0429", 429],
+    ["23514", 422],
+  ] as const) {
+    const endpoint = mock("fleet-mutate", (c) =>
+      c.path.endsWith("fleet_mutate")
+        ? Response.json({ code, message: config.service }, { status: 400 })
+        : undefined,
+    );
+    const res = await endpoint.send(site);
+    assert.equal(res.status, status);
+    assert.ok(!(await res.text()).includes(config.service));
+  }
+});
+test("pilot configuration accepts only local URLs and public keys", () => {
+  assert.equal(localConfig("https://example.invalid", "sb_publishable_example"), null);
+  assert.equal(localConfig(config.url, config.service), null);
+  assert.deepEqual(localConfig(config.url, "sb_publishable_example"), {
+    url: config.url,
+    key: "sb_publishable_example",
+  });
+});
