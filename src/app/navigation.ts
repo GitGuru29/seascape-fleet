@@ -1,11 +1,15 @@
 import {
+  Activity,
   ClipboardList,
+  FileSpreadsheet,
   History,
   LayoutGrid,
   Truck,
   Layers3,
   UsersRound,
   ListChecks,
+  ScrollText,
+  ShieldAlert,
 } from "lucide-react";
 
 export const layouts = {
@@ -22,7 +26,10 @@ export const layouts = {
     links: [
       { path: "/executive", name: "Overview", icon: LayoutGrid },
       { path: "/executive/inspections", name: "Inspections", icon: ListChecks },
+      { path: "/executive/defects", name: "Defects", icon: ShieldAlert },
+      { path: "/executive/reports", name: "Reports", icon: FileSpreadsheet },
       { path: "/executive/vehicles", name: "Vehicles", icon: Truck },
+      { path: "/executive/integrations", name: "Sync health", icon: Activity },
     ],
   },
   admin: {
@@ -32,6 +39,8 @@ export const layouts = {
       { path: "/admin/users", name: "Users", icon: UsersRound },
       { path: "/admin/inspections", name: "Inspections", icon: ClipboardList },
       { path: "/admin/templates", name: "Templates", icon: Layers3 },
+      { path: "/admin/integrations", name: "Integrations", icon: Activity },
+      { path: "/admin/audit", name: "Audit log", icon: ScrollText },
     ],
   },
 } as const;

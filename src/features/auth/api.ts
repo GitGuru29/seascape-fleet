@@ -1,4 +1,5 @@
 import { remoteInspections } from "../inspections/remote";
+import { remoteReporting } from "../reporting/api";
 import { InspectionError } from "../inspections/model";
 import { z } from "zod";
 import type { Provider } from "./provider";
@@ -54,6 +55,17 @@ export function apiFor(
       throw new Error("Session expired.");
     }
     if (res.ok && res.headers.get("Content-Type")?.startsWith("image/")) return await res.blob();
+    if (res.ok && res.headers.get("Content-Type")?.startsWith("text/csv")) {
+      return {
+        csv: await res.text(),
+        rowCount: Number(res.headers.get("X-Report-Row-Count") ?? "0"),
+        truncated: res.headers.get("X-Report-Truncated") === "true",
+        scheduleConfigured: res.headers.get("X-Report-Schedule-Configured") === "true",
+        expected: Number(res.headers.get("X-Report-Expected") ?? "0"),
+        completed: Number(res.headers.get("X-Report-Completed") ?? "0"),
+        missing: Number(res.headers.get("X-Report-Missing") ?? "0"),
+      };
+    }
     const result = await res.json().catch(() => null);
     if (!res.ok)
       throw new InspectionError(
@@ -134,6 +146,7 @@ export function apiFor(
   };
   return {
     inspections: (role: Profile["role"]) => remoteInspections(request, role),
+    reporting: (role: Profile["role"]) => remoteReporting(request, role),
     getProfile,
     read,
     write,

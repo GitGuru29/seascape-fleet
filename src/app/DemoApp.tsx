@@ -6,6 +6,12 @@ import { Credentials } from "../features/auth/Credentials";
 import { WorkspaceLayout } from "../layouts/WorkspaceLayout";
 import { Fleet } from "../features/fleet/Fleet";
 import { Checklist } from "../features/templates/Checklist";
+import { AuditView } from "../features/reporting/Audit";
+import { DefectsView } from "../features/reporting/Defects";
+import { ExecutiveOverview } from "../features/reporting/Executive";
+import { HealthView } from "../features/reporting/Health";
+import { ReportsView } from "../features/reporting/Reports";
+import { createReportingStore, sampleReporting } from "../features/reporting/demo";
 
 import { useState } from "react";
 import { DirectoryPanel } from "../features/administration/Directory";
@@ -92,6 +98,7 @@ function Manage({
 export function DemoApp() {
   const [data, save] = useState(sampleDirectory);
   const [store] = useState(() => sampleStore(data));
+  const [reportingStore] = useState(() => createReportingStore(data));
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }),
   );
@@ -102,6 +109,7 @@ export function DemoApp() {
       ? "admin"
       : "supervisor";
   const { api, assigned, history } = sampleInspections(data, store, role);
+  const reporting = sampleReporting(data, store.records, store.media, reportingStore, role);
   const submitted = history({ date: "", vehicle: "", page: 0 }).map((r) => ({
     ...(assigned.find((v) => v.vehicleId === r.vehicleId) ?? {
       kind: "box" as const,
@@ -135,13 +143,19 @@ export function DemoApp() {
         <Route element={<WorkspaceLayout workspace="executive" />}>
           <Route
             path="/executive"
-            element={<Fleet key="overview" view="overview" assigned={submitted} />}
+            element={<ExecutiveOverview reporting={reporting} submitted={submitted} />}
           />
           <Route
             path="/executive/inspections"
-            element={<InspectionHistory api={api} sample={history} />}
+            element={<InspectionHistory api={api} sample={history} reporting={reporting} />}
           />
           <Route path="/executive/inspections/:id" element={<InspectionPage api={api} />} />
+          <Route
+            path="/executive/defects"
+            element={<DefectsView reporting={reporting} inspections={api} />}
+          />
+          <Route path="/executive/reports" element={<ReportsView reporting={reporting} />} />
+          <Route path="/executive/integrations" element={<HealthView reporting={reporting} />} />
           <Route
             path="/executive/vehicles"
             element={<Manage key="exec" data={data} save={save} account="senior" />}
@@ -158,10 +172,12 @@ export function DemoApp() {
           />
           <Route
             path="/admin/inspections"
-            element={<InspectionHistory api={api} sample={history} />}
+            element={<InspectionHistory api={api} sample={history} reporting={reporting} />}
           />
           <Route path="/admin/inspections/:id" element={<InspectionPage api={api} />} />
           <Route path="/admin/templates" element={<Checklist />} />
+          <Route path="/admin/integrations" element={<HealthView reporting={reporting} />} />
+          <Route path="/admin/audit" element={<AuditView reporting={reporting} />} />
         </Route>
         <Route
           path="*"

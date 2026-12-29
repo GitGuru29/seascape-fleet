@@ -101,7 +101,7 @@ test("inactive migration seed exactly matches all 27 unsuggested road items", ()
     /revoke all on function private.install_road_demo\(\) from public,anon,authenticated,service_role/,
   );
   assert.doesNotMatch(seed, /(?:perform|select) private.install_road_demo/);
-  for (const file of ["foundation", "authorization", "inspections", "sync"]) {
+  for (const file of ["foundation", "authorization", "inspections", "sync", "reporting"]) {
     const suite = readFileSync("supabase/tests/database/" + file + ".test.sql", "utf8");
     assert.equal(
       Number(suite.match(/select plan\((\d+)\)/)?.[1]),
@@ -143,5 +143,48 @@ test("Phase 4 provider tables are private and only the internal worker has indep
   for (const name of ["evidence-content", "upload-evidence"])
     assert.ok(config.includes("[functions." + name + "]\nverify_jwt = true"));
   assert.ok(config.includes("[functions.sync-worker]\nverify_jwt = false"));
+  assert.equal(config.match(/verify_jwt = false/g)?.length, 1);
+});
+
+test("Phase 5 reporting, audit and health RPCs are service-only with immutable past schedules", () => {
+  const sql = readFileSync("supabase/migrations/0006_reporting_and_health.sql", "utf8");
+  assert.match(sql, /^begin;[\s\S]*commit;\s*$/);
+  const tables = [...sql.matchAll(/^create table (public\.\w+)/gm)].map((m) => m[1]);
+  assert.deepEqual(tables, ["public.schedule_days", "public.daily_schedule_snapshots"]);
+  for (const t of tables) {
+    assert.ok(sql.includes("alter table " + t + " enable row level security;"));
+  }
+  assert.match(
+    sql,
+    /revoke all on table public\.schedule_days, public\.daily_schedule_snapshots\s+from public, anon, authenticated;/,
+  );
+  assert.doesNotMatch(
+    sql,
+    /create policy [^;]+for (?:insert|update|delete|all)|grant (?:insert|update|delete)/i,
+  );
+  const names = [...sql.matchAll(/create function public\.(\w+)\(/g)].map((m) => m[1]);
+  const grants = sql.match(
+    /grant execute on function public\.capture_schedule_day[\s\S]+?to service_role;/,
+  )?.[0];
+  const revokes = sql.match(
+    /revoke all on function public\.capture_schedule_day[\s\S]+?from public, anon, authenticated;/,
+  )?.[0];
+  assert.equal(names.length, 6);
+  for (const name of names) {
+    assert.ok(grants?.includes("public." + name + "("), name);
+    assert.ok(revokes?.includes("public." + name + "("), name);
+  }
+  assert.equal(sql.match(/security definer set search_path = ''/g)?.length, 6);
+  assert.match(sql, /before update or delete on public\.schedule_days/);
+  assert.match(sql, /before update or delete on public\.daily_schedule_snapshots/);
+  for (const name of [
+    "executive-overview",
+    "schedule-snapshot",
+    "report-export",
+    "audit-log",
+    "integration-health",
+  ]) {
+    assert.ok(config.includes("[functions." + name + "]\nverify_jwt = true"), name);
+  }
   assert.equal(config.match(/verify_jwt = false/g)?.length, 1);
 });

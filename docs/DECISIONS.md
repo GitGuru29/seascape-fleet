@@ -146,3 +146,51 @@ The A01–A18 approvals are still open. These choices apply to isolated syntheti
   available for an owner-authorized isolated test only. It requires the designated account, per-file
   consent, private files and an explicitly registered workbook. No real consent, scheduling, billing
   or deployment was authorized or performed.
+
+## 29 December 2026 · Phase 5 engineering decisions
+
+All company decisions remain open. These choices apply to local testing and review only.
+
+- **A02 and A09 (schedule snapshots)**. An explicit `schedule_days` header distinguishes an
+  operating day, weekend, holiday or exempt day from an unconfigured date. When no header exists for
+  a site-day, the dashboard reports submitted inspections only and shows no compliance ratio. Past
+  schedule rows and snapshots are locked against updates and deletes by trigger. Provisional
+  schedule capture stays behind `private.demo_enabled()` and requires senior or admin role.
+- **A08 and A17 (defect queue)**. The executive defect view lists submitted-inspection defects
+  through RLS-scoped reads and reuses the existing append-only transition endpoint
+  (`Open → Under
+  review → Resolved → Closed`). No vehicle fitness certification is inferred from
+  submitted checks.
+- **A14 and A15 (CSV exports and health)**. CSV exports use RFC 4180 quoting with leading formula
+  trigger neutralization (`=`, `+`, `-`, `@`, tab, CR, LF, including after whitespace, BOM, NBSP or
+  zero-width space), cap date spans at 93 days and rows at 1,000, report truncation explicitly and
+  log each export in `audit_logs` (`report.export`).
+- **A16 and A18 (audit and capacity)**. `audit_logs` and `sync_jobs` remain closed to direct client
+  reads. The admin-only `audit-log` endpoint redacts sensitive keys and secret/email patterns in
+  both PostgreSQL and Edge code. `integration-health` gives seniors a read-only count/storage
+  summary without job IDs or workbook periods, while administrators see retryable jobs and are the
+  only role permitted to requeue dead or retry jobs. Capacity meters show 70/85/95% thresholds
+  against free-tier reference limits with no automatic upgrades or deletions.
+
+## 29 December 2026 · Phase 5 engineering decisions
+
+All company decisions remain open. These choices apply to local testing and review only.
+
+- **A02 and A09 (schedule snapshots)**. An explicit `schedule_days` header distinguishes an
+  operating day, weekend, holiday or exempt day from an unconfigured date. When no header exists for
+  a site-day, the dashboard reports submitted inspections only and shows no compliance ratio. Past
+  schedule rows and snapshots are locked against updates and deletes by trigger. Provisional
+  schedule capture stays behind `private.demo_enabled()` and requires senior or admin role.
+- **A08 and A17 (defect queue)**. The executive defect view lists submitted-inspection defects
+  through RLS-scoped reads and reuses the existing append-only transition endpoint (`Open → Under
+  review → Resolved → Closed`). No vehicle fitness certification is inferred from submitted checks.
+- **A14 and A15 (CSV exports and health)**. CSV exports use RFC 4180 quoting with leading formula
+  trigger neutralization (`=`, `+`, `-`, `@`, tab, CR, LF, including after whitespace, BOM, NBSP or
+  zero-width space), cap date spans at 93 days and rows at 1,000, report truncation explicitly and
+  log each export in `audit_logs` (`report.export`).
+- **A16 and A18 (audit and capacity)**. `audit_logs` and `sync_jobs` remain closed to direct
+  client reads. The admin-only `audit-log` endpoint redacts sensitive keys and secret/email patterns
+  in both PostgreSQL and Edge code. `integration-health` gives seniors a read-only count/storage
+  summary without job IDs or workbook periods, while administrators see retryable jobs and are the
+  only role permitted to requeue dead or retry jobs. Capacity meters show 70/85/95% thresholds against
+  free-tier reference limits with no automatic upgrades or deletions.

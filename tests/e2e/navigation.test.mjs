@@ -208,6 +208,21 @@ test(
       document.querySelector(".record")?.textContent.includes("Added detail"),
     );
     await fits();
+    for (const [route, heading] of [
+      ["#/executive/reports", "Reports"],
+      ["#/executive/defects", "Defects"],
+      ["#/executive/integrations", "Integration health"],
+      ["#/admin/integrations", "Integration health"],
+      ["#/admin/audit", "Audit log"],
+    ]) {
+      await page.goto(pathToFileURL("dist-demo/preview.html").href + route);
+      await page.waitForFunction(
+        (h) => document.querySelector("h1")?.textContent === h,
+        {},
+        heading,
+      );
+      await fits();
+    }
     assert.deepEqual(errors, []);
   },
 );

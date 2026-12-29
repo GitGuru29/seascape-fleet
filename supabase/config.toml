@@ -82,3 +82,23 @@ import_map = "./functions/deno.json"
 [functions.sync-worker]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+[functions.executive-overview]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.schedule-snapshot]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.report-export]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.audit-log]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.integration-health]
+verify_jwt = true
+import_map = "./functions/deno.json"

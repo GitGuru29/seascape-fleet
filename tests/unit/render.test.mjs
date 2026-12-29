@@ -23,9 +23,14 @@ test("the preview routes render their own workspace with explicit demo labeling"
     "/executive": "Fleet overview",
     "/executive/vehicles": "Fleet management",
     "/executive/inspections": "Submitted inspections",
+    "/executive/defects": "Defects",
+    "/executive/reports": "Reports",
+    "/executive/integrations": "Integration health",
     "/admin/users": "Users",
     "/admin/fleet": "Fleet management",
     "/admin/templates": "Road checklist",
+    "/admin/integrations": "Integration health",
+    "/admin/audit": "Audit log",
   };
   for (const [path, title] of Object.entries(routes)) {
     const html = render(path);

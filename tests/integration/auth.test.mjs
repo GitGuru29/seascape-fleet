@@ -1,4 +1,5 @@
 import { checkInspections } from "./inspections.mjs";
+import { checkReporting } from "./reporting.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
@@ -148,6 +149,7 @@ test(
       senior,
       run,
     });
+    await checkReporting({ request, admin, senior, junior, sup, siteA, siteB, validFrom });
     await success(
       await edge("fleet-mutate", admin, {
         entity: "assignments",

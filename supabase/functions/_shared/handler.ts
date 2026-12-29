@@ -13,6 +13,17 @@ import { mockSheets, runWorker } from "./mirror.ts";
 import { driveAdapter, type GoogleClient, sheetsAdapter } from "./google.ts";
 import { type InspectionRoute, inspectionRoutes, save } from "./inspections.ts";
 import { accounts, type AccountWrite, fleet, password } from "./contracts.ts";
+import { sanitizeMetadata } from "./audit.ts";
+import {
+  auditQuery,
+  buildReportCsv,
+  overviewQuery,
+  reportRequest,
+  reportRow,
+  requeueRequest,
+  scheduleCapture,
+  storageAlertLevel,
+} from "./reporting.ts";
 
 export interface Config {
   url: string;
@@ -27,6 +38,11 @@ export type Operation =
   | "upload-evidence"
   | "evidence-content"
   | "sync-worker"
+  | "executive-overview"
+  | "schedule-snapshot"
+  | "report-export"
+  | "audit-log"
+  | "integration-health"
   | InspectionRoute
   | "admin-users"
   | "fleet-mutate"
@@ -380,13 +396,17 @@ export function handler(
   return async (request: Request) => {
     const id = crypto.randomUUID();
     const origin = request.headers.get("Origin");
-    const methods = operation === "evidence-content"
-      ? ["GET"]
-      : operation === "upload-evidence"
-      ? ["POST", "DELETE"]
-      : operation === "inspection-draft"
-      ? ["POST", "PATCH"]
-      : ["POST"];
+    const methods =
+      operation === "evidence-content" || operation === "audit-log" ||
+        operation === "executive-overview"
+        ? ["GET"]
+        : operation === "integration-health"
+        ? ["GET", "POST"]
+        : operation === "upload-evidence"
+        ? ["POST", "DELETE"]
+        : operation === "inspection-draft"
+        ? ["POST", "PATCH"]
+        : ["POST"];
     const headers = new Headers({
       "Content-Type": "application/json",
       "Cache-Control": "private, no-store",
@@ -395,6 +415,12 @@ export function handler(
       "Access-Control-Allow-Methods": [...methods, "OPTIONS"].join(", "),
       "Access-Control-Allow-Headers":
         "authorization, apikey, content-type, x-client-info",
+      ...(operation === "report-export"
+        ? {
+          "Access-Control-Expose-Headers":
+            "Content-Disposition, X-Report-Row-Count, X-Report-Truncated, X-Report-Schedule-Configured, X-Report-Expected, X-Report-Completed, X-Report-Missing",
+        }
+        : {}),
     });
     const reply = (status: number, data: Json) =>
       new Response(JSON.stringify(data), { status, headers });
@@ -443,6 +469,55 @@ export function handler(
       const user = await api.user(token);
       if (!isUuid(user.id)) throw unauthorized();
       const actor = { p_actor: user.id, p_session: verifiedSession(token) };
+      if (operation === "executive-overview") {
+        const parsed = overviewQuery.safeParse(query(request));
+        if (!parsed.success) throw invalid();
+        return reply(
+          200,
+          await api.rpc("executive_overview", {
+            ...actor,
+            p_body: parsed.data,
+          }),
+        );
+      }
+      if (operation === "audit-log") {
+        const parsed = auditQuery.safeParse(query(request));
+        if (!parsed.success) throw invalid();
+        const { page, ...rest } = parsed.data;
+        const data = await api.rpc("audit_feed", {
+          ...actor,
+          p_body: { ...rest, page: page ? Number(page) : 0 },
+        });
+        const entries = Array.isArray(data.entries)
+          ? data.entries.map((entry) =>
+            entry && typeof entry === "object"
+              ? {
+                ...(entry as Json),
+                metadata: sanitizeMetadata((entry as Json).metadata),
+              }
+              : entry
+          )
+          : [];
+        return reply(200, { ...data, entries });
+      }
+      if (operation === "integration-health" && request.method === "GET") {
+        const data = await api.rpc("integration_health_read", actor);
+        const storage = (data.storage ?? {}) as Record<string, number>;
+        return reply(200, {
+          ...data,
+          storage: {
+            ...storage,
+            dbAlert: storageAlertLevel(
+              Number(storage.dbBytes ?? 0),
+              Number(storage.dbQuotaBytes ?? 500_000_000),
+            ),
+            driveAlert: storageAlertLevel(
+              Number(storage.photoBytes ?? 0),
+              Number(storage.driveQuotaBytes ?? 15_000_000_000),
+            ),
+          },
+        });
+      }
       if (operation === "evidence-content" || operation === "upload-evidence") {
         const mode = integration(config);
         const drive = mode === "mock"
@@ -539,6 +614,57 @@ export function handler(
           ? 32000
           : 16384,
       );
+      if (operation === "schedule-snapshot") {
+        const parsed = scheduleCapture.safeParse(input);
+        if (!parsed.success) throw invalid();
+        return reply(
+          200,
+          await api.rpc("capture_schedule_day", {
+            ...actor,
+            p_body: parsed.data,
+          }),
+        );
+      }
+      if (operation === "integration-health") {
+        const parsed = requeueRequest.safeParse(input);
+        if (!parsed.success) throw invalid();
+        return reply(
+          200,
+          await api.rpc("requeue_sync_job", { ...actor, p_body: parsed.data }),
+        );
+      }
+      if (operation === "report-export") {
+        const parsed = reportRequest.safeParse(input);
+        if (!parsed.success) throw invalid();
+        const result = await api.rpc("report_export", {
+          ...actor,
+          p_body: parsed.data,
+        });
+        const rows = reportRow.array().safeParse(result.rows);
+        if (!rows.success) throw unavailable();
+        const summary = (result.summary ?? {}) as Record<string, unknown>;
+        const csv = buildReportCsv(rows.data);
+        const filename =
+          `seascape-inspections-${parsed.data.dateFrom}-to-${parsed.data.dateTo}.csv`;
+        headers.set("Content-Type", "text/csv; charset=utf-8");
+        headers.set(
+          "Content-Disposition",
+          `attachment; filename="${filename}"`,
+        );
+        headers.set(
+          "X-Report-Row-Count",
+          String(result.rowCount ?? rows.data.length),
+        );
+        headers.set("X-Report-Truncated", result.truncated ? "true" : "false");
+        headers.set(
+          "X-Report-Schedule-Configured",
+          summary.scheduleConfigured ? "true" : "false",
+        );
+        headers.set("X-Report-Expected", String(summary.expected ?? 0));
+        headers.set("X-Report-Completed", String(summary.completed ?? 0));
+        headers.set("X-Report-Missing", String(summary.missing ?? 0));
+        return new Response(csv, { status: 200, headers });
+      }
       if (operation in inspectionRoutes) {
         const route = patch
           ? { schema: save, rpc: "save_draft" }

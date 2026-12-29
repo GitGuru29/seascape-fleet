@@ -32,10 +32,13 @@ export function localStack() {
       },
       ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
     });
-    const data = response.headers.get("content-type")?.startsWith("image/")
+    const type = response.headers.get("content-type") ?? "";
+    const data = type.startsWith("image/")
       ? await response.blob()
-      : await response.json().catch(() => null);
-    return { status: response.status, data };
+      : type.startsWith("text/csv")
+        ? await response.text()
+        : await response.json().catch(() => null);
+    return { status: response.status, data, headers: response.headers };
   }
   async function firstAdmin(email, password) {
     const auth = await request("/auth/v1/admin/users", {

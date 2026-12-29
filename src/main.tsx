@@ -10,6 +10,7 @@ import "@fontsource/inter/latin-700.css";
 import "./styles/main.css";
 import "./styles/management.css";
 import "./styles/inspections.css";
+import "./styles/reporting.css";
 import { AuthLayout } from "./layouts/AuthLayout";
 
 const root = createRoot(document.getElementById("root")!);

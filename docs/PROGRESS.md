@@ -239,3 +239,58 @@ Owner approval, private Google sandbox tests, grant persistence, real quota chec
 delivery, reconnect, recovery drills and earlier release gates remain open. The provisional 27-item
 road form stays demo-only. Heavy equipment remains disabled. Phase 5 is the next separate checkpoint
 for executive views, schedule snapshots, scoped reporting, audit and integration health.
+
+## Phase 5 · Executive dashboard, reporting, audit and health · 29 December 2026
+
+**Local implementation ready for review. Live database, Google and browser acceptance remain open.**
+This checkpoint uses synthetic records and mocks. No cloud change, live deployment, billing or
+company approval occurred.
+
+### Changes
+
+- FR11, FR13, FR15, FR16 and FR17 add an executive overview (`/executive`), defect follow-up queue
+  (`/executive/defects`), scoped reports and CSV export (`/executive/reports`), senior read-only
+  sync summary (`/executive/integrations`), admin integration health and retry controls
+  (`/admin/integrations`) and admin filtered audit log (`/admin/audit`). `/executive/inspections`
+  and `/admin/inspections` now include formula-safe CSV export. `Pilot.tsx` wires these routes for
+  real local Supabase roles.
+- Migration `0006_reporting_and_health.sql` adds `public.schedule_days` and
+  `public.daily_schedule_snapshots` (both RLS-enabled with client access revoked and triggers
+  preventing changes to past dates), four reporting/audit indexes, private sanitization/rate/scope
+  helpers and six service-only RPCs: `capture_schedule_day` (gated by `demo_enabled()`),
+  `executive_overview`, `report_export` (logs `report.export` audit entries), `audit_feed`,
+  `integration_health_read` and `requeue_sync_job` (admin-only, logs `mirror.requeue`).
+- Five new Edge Functions (`executive-overview`, `schedule-snapshot`, `report-export`, `audit-log`,
+  `integration-health`) bring the total to 16; all five enforce `verify_jwt = true`, leaving
+  `sync-worker` as the sole independently authenticated worker endpoint. Shared CSV escaping and
+  validation live in `supabase/functions/_shared/reporting.ts`, and server-only metadata redaction
+  lives in `supabase/functions/_shared/audit.ts` so secret regex markers stay outside the demo
+  bundle.
+- Added 42 rollback-only pgTAP assertions in `supabase/tests/database/reporting.test.sql` (193
+  planned SQL assertions total), unit/Edge/render tests (`tests/unit/reporting.test.mjs`, updated
+  `database.test.ts` and `render.test.mjs`), live HTTP coverage (`tests/integration/reporting.mjs`
+  wired into `auth.test.mjs`, plus CSV/header support in `scripts/local-fixture.mjs`) and extended
+  the 320 px browser route checks in `tests/e2e/navigation.test.mjs`.
+
+### Verification
+
+| Command or inspection                                                 | Observed result                                                                                                                               |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run format`, `deno fmt supabase/functions`, `npm run check`      | Format check, lint (0 warnings/errors), strict TypeScript, 65 Node tests and locked production build passed.                                  |
+| `npm run check:edge`                                                  | Deno format, lint and type checks passed for all 16 Edge Function entrypoints.                                                                |
+| `npm run build:demo` and demo bundle check                            | Standalone preview built. Verified expected headings/controls and absence of `GOOGLE_REFRESH_TOKEN`, `SERVICE_ROLE_KEY` and `sb_secret_`.     |
+| `npm run check:discovery`                                             | Formatting (100-col), lint, typecheck and 3 discovery tests passed.                                                                           |
+| TOML parse, pgTAP assertion count and `node --check`                  | Verified 16 functions (`sync-worker` sole `verify_jwt = false`), 42 assertions in `reporting.test.sql`, integration and fixture syntax valid. |
+| `npm run test:e2e`                                                    | Chrome aborted during startup with `TargetCloseError` before assertions ran. Browser overflow and interaction checks remain unverified.       |
+| `docker version` / `supabase` CLI / `npm run db:check` / `test:local` | Docker config access denied by sandbox and `supabase` CLI not installed. No reset, 193 pgTAP assertions, generated types or live HTTP ran.    |
+
+T23–T25 and T35 have unit, mock Edge, static SQL and rollback-only pgTAP coverage; live execution
+against a disposable local Supabase stack and a working Chrome session remains pending.
+
+### Remaining gates and next task
+
+All A01–A18 company decisions, clean blank form verification, heavy equipment deferral, private
+Google sandbox consent/sync verification, live DB/pgTAP/Auth/REST/Edge execution, browser viewport
+verification and production gates in sections 2, 17 and 20 remain open. Phase 6 is the next separate
+checkpoint for mobile/desktop E2E verification, security/threat tests, backup/restore drills,
+capacity measurements and UAT (T26–T35).

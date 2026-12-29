@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { colomboDay } from "../../lib/dates";
+import { triggerCsvDownload, type Reporting } from "../reporting/api";
 import { message, type Entry, type Filters, type Inspections, type Line } from "./model";
 import { Editor } from "./Editor";
 import { Detail } from "./Detail";
@@ -60,11 +61,16 @@ export function InspectionPage({ api }: { api: Inspections }) {
 export function InspectionHistory({
   api,
   sample,
+  reporting,
 }: {
   api: Inspections;
   sample?: (filters: Filters) => Line[];
+  reporting?: Reporting | undefined;
 }) {
   const [filters, set] = useState<Filters>({ date: "", vehicle: "", page: 0 });
+  const [exporting, setExporting] = useState(false);
+  const [exportNote, setExportNote] = useState("");
+  const [exportError, setExportError] = useState("");
   const rows = useQuery({
     queryKey: ["history", api.role, filters],
     queryFn: () => api.history(filters),
@@ -77,12 +83,64 @@ export function InspectionHistory({
     "/" +
     (api.role === "admin" ? "admin" : api.role === "supervisor" ? "supervisor" : "executive") +
     "/inspections/";
+  async function downloadFiltered() {
+    if (!reporting || exporting) return;
+    setExporting(true);
+    setExportError("");
+    setExportNote("");
+    try {
+      const today = colomboDay(new Date());
+      const start = new Date(today + "T00:00:00Z");
+      start.setUTCDate(start.getUTCDate() - 6);
+      const dateFrom = filters.date || start.toISOString().slice(0, 10);
+      const dateTo = filters.date || today;
+      const result = await reporting.exportCsv({
+        dateFrom,
+        dateTo,
+        vehicle: filters.vehicle || undefined,
+        status: "all",
+      });
+      triggerCsvDownload(result.csv, result.filename);
+      setExportNote(
+        `Exported ${result.rowCount} rows (${dateFrom} to ${dateTo}).${
+          result.truncated ? " Capped at 1,000 rows." : ""
+        }`,
+      );
+    } catch (err) {
+      setExportError(message(err));
+    } finally {
+      setExporting(false);
+    }
+  }
   return (
     <section className="inspection">
-      <h1>{api.role === "supervisor" ? "Inspection history" : "Submitted inspections"}</h1>
-      <p className="intro">
-        {api.demo ? "Sample records · Changes reset on reload" : "Submitted records in your scope"}
-      </p>
+      <div className="heading-row">
+        <div>
+          <h1>{api.role === "supervisor" ? "Inspection history" : "Submitted inspections"}</h1>
+          <p className="intro">
+            {api.demo
+              ? "Sample records · Changes reset on reload"
+              : "Submitted records in your scope"}
+          </p>
+        </div>
+        {reporting && api.role !== "supervisor" && (
+          <button
+            className="secondary"
+            type="button"
+            disabled={exporting}
+            onClick={downloadFiltered}
+          >
+            <Download size={16} aria-hidden />
+            {exporting ? "Exporting…" : "Export CSV"}
+          </button>
+        )}
+      </div>
+      {exportError && (
+        <p role="alert" className="problem">
+          {exportError}
+        </p>
+      )}
+      {exportNote && <output className="saved">{exportNote}</output>}
       <form
         className="paper search-history"
         key={filters.date + filters.vehicle}

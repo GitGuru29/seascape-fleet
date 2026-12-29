@@ -1,8 +1,22 @@
 import { InspectionPage, InspectionHistory, Assigned } from "../inspections/Pages";
+import { AuditView } from "../reporting/Audit";
+import { DefectsView } from "../reporting/Defects";
+import { ExecutiveOverview } from "../reporting/Executive";
+import { HealthView } from "../reporting/Health";
+import { ReportsView } from "../reporting/Reports";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { LogOut, Users, Truck } from "lucide-react";
+import {
+  Activity,
+  FileSpreadsheet,
+  LayoutGrid,
+  LogOut,
+  ScrollText,
+  ShieldAlert,
+  Users,
+  Truck,
+} from "lucide-react";
 import { Brand } from "../../components/Brand";
 import { DirectoryPanel } from "../administration/Directory";
 import { roleNames, type Profile, type Entity, type Write } from "../administration/records";
@@ -102,9 +116,10 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
       ? "/admin/fleet"
       : actor.role === "supervisor"
         ? "/supervisor"
-        : "/executive/vehicles";
+        : "/executive";
   const users = actor.role === "admin" && pathname === "/admin/users";
   const apiInspections = api.inspections(actor.role);
+  const apiReporting = api.reporting(actor.role);
   const supervisor = actor.role === "supervisor";
   const base = supervisor ? "/supervisor" : actor.role === "admin" ? "/admin" : "/executive";
   const history = base + (supervisor ? "/history" : "/inspections");
@@ -124,7 +139,21 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
       </header>
       <main>
         <nav aria-label="Workspace">
-          <NavLink end to={path}>
+          {!supervisor && (
+            <NavLink end to="/executive">
+              <LayoutGrid size={18} /> Overview
+            </NavLink>
+          )}
+          <NavLink
+            end
+            to={
+              supervisor
+                ? "/supervisor"
+                : actor.role === "admin"
+                  ? "/admin/fleet"
+                  : "/executive/vehicles"
+            }
+          >
             <Truck size={18} /> {supervisor ? "Today's fleet" : "Fleet"}
           </NavLink>
           {actor.role === "admin" && (
@@ -133,10 +162,41 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
             </NavLink>
           )}
           <NavLink to={history}>History</NavLink>
+          {!supervisor && (
+            <>
+              <NavLink to="/executive/defects">
+                <ShieldAlert size={18} /> Defects
+              </NavLink>
+              <NavLink to="/executive/reports">
+                <FileSpreadsheet size={18} /> Reports
+              </NavLink>
+            </>
+          )}
+          {actor.role === "senior" && (
+            <NavLink to="/executive/integrations">
+              <Activity size={18} /> Sync health
+            </NavLink>
+          )}
+          {actor.role === "admin" && (
+            <>
+              <NavLink to="/admin/integrations">
+                <Activity size={18} /> Integrations
+              </NavLink>
+              <NavLink to="/admin/audit">
+                <ScrollText size={18} /> Audit log
+              </NavLink>
+            </>
+          )}
         </nav>
         <Routes>
           <Route
-            path={path}
+            path={
+              supervisor
+                ? "/supervisor"
+                : actor.role === "admin"
+                  ? "/admin/fleet"
+                  : "/executive/vehicles"
+            }
             element={
               supervisor ? (
                 <Assigned api={apiInspections} />
@@ -145,13 +205,43 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
               )
             }
           />
+          {!supervisor && (
+            <>
+              <Route path="/executive" element={<ExecutiveOverview reporting={apiReporting} />} />
+              <Route
+                path="/executive/defects"
+                element={<DefectsView reporting={apiReporting} inspections={apiInspections} />}
+              />
+              <Route path="/executive/reports" element={<ReportsView reporting={apiReporting} />} />
+            </>
+          )}
+          {actor.role === "senior" && (
+            <Route
+              path="/executive/integrations"
+              element={<HealthView reporting={apiReporting} />}
+            />
+          )}
+          {actor.role === "admin" && (
+            <>
+              <Route path="/admin/integrations" element={<HealthView reporting={apiReporting} />} />
+              <Route path="/admin/audit" element={<AuditView reporting={apiReporting} />} />
+            </>
+          )}
           {users && (
             <Route
               path="/admin/users"
               element={<Records key={pathname + actor.version} api={api} actor={actor} users />}
             />
           )}
-          <Route path={history} element={<InspectionHistory api={apiInspections} />} />
+          <Route
+            path={history}
+            element={
+              <InspectionHistory
+                api={apiInspections}
+                reporting={supervisor ? undefined : apiReporting}
+              />
+            }
+          />
           {supervisor && (
             <Route
               path="/supervisor/inspections/new"
