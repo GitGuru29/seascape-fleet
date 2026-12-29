@@ -15,7 +15,9 @@ const fields = [
 ].join(",");
 const fleetRow = z.object({
   id: z.uuid(),
-  registration: z.string(),
+  registration: z.string().nullable(),
+  fleet_code: z.string().nullable().optional(),
+  serial_no: z.string().nullable().optional(),
   site: z.object({ name: z.string() }),
   records: z.array(
     z.object({
@@ -39,7 +41,7 @@ export function remoteInspections(request: Request, role: Role): Inspections {
         .array()
         .parse(
           await read(
-            "vehicles?select=id,registration,site:sites(name),records:inspections(id,state,answers:inspection_responses(item_id))&category=eq.road&order=registration,id&records.inspection_date=eq." +
+            "vehicles?select=id,registration,fleet_code,serial_no,site:sites(name),records:inspections(id,state,answers:inspection_responses(item_id))&category=eq.road&order=registration,id&records.inspection_date=eq." +
               colomboDay(new Date()) +
               "&records.order=state.desc,updated_at.desc,id&records.limit=1" +
               range(page),
@@ -49,7 +51,7 @@ export function remoteInspections(request: Request, role: Role): Inspections {
         const current = x.records[0];
         return {
           id: x.id,
-          registration: x.registration,
+          registration: x.registration ?? x.serial_no ?? x.fleet_code ?? "Vehicle",
           site: x.site.name,
           ...(current ? { inspectionId: current.id } : {}),
           answered: current?.answers.length ?? 0,

@@ -345,13 +345,14 @@ export function sampleReporting(
             effective(v, parsed.scheduleDate) === "Active",
         );
         for (const v of vehicles) {
+          const label = v.registration ?? v.serial_no ?? v.fleet_code ?? "Vehicle";
           const ex = parsed.exemptions.find((e) => e.vehicleId === v.id);
           store.snapshots.push({
             scheduleDate: parsed.scheduleDate,
             siteId: site.id,
             siteName: site.name,
             vehicleId: v.id,
-            registration: v.registration,
+            registration: label,
             expected: !ex,
             exemptReason: ex?.reason ?? null,
           });
@@ -600,7 +601,10 @@ export function sampleReporting(
         .filter(
           (v) => v.site_id === siteId && v.category === "road" && effective(v, today) === "Active",
         )
-        .map((v) => ({ id: v.id, registration: v.registration }));
+        .map((v) => ({
+          id: v.id,
+          registration: v.registration ?? v.serial_no ?? v.fleet_code ?? "Vehicle",
+        }));
     },
   };
 }

@@ -1,6 +1,9 @@
 import { vehicles } from "../fleet/demo.ts";
 import { colomboDay } from "../../lib/dates.ts";
-import type { Change } from "../../../supabase/functions/_shared/contracts.ts";
+import {
+  categoryForAssetType,
+  type Change,
+} from "../../../supabase/functions/_shared/contracts.ts";
 import { canManage, effective, type Directory, type Profile, type Row } from "./records.ts";
 
 // Reproducible UI fixtures. No Supabase, passwords, storage or actual employees.
@@ -14,6 +17,11 @@ export function sampleDirectory(): Directory {
       ...active,
       id: id(i + 10),
       registration: v.id,
+      fleet_code: "DEMO-V-0" + (i + 1),
+      serial_no: null,
+      year_of_manufacture: 2020 + (i % 5),
+      asset_type: "truck" as const,
+      identifier_status: "verified" as const,
       site_id: id(1),
       category: "road",
     })),
@@ -210,26 +218,12 @@ export function changeDemo(
     active_until: d.activeUntil,
   };
   if ("siteId" in d && d.active && !siteActive(d.siteId)) reject("Choose an active site.");
-  if ("registration" in d) {
-    if (copy.vehicles.some((v) => v.id !== base.id && v.registration === d.registration))
-      reject("Registration already exists.");
-    if (
-      old &&
-      "registration" in old &&
-      copy.assignments.some(
-        (a) =>
-          a.vehicle_id === old.id &&
-          usable(a) &&
-          (!d.active ||
-            d.siteId !== old.site_id ||
-            d.activeFrom > a.valid_from ||
-            (d.activeUntil && (!a.valid_until || d.activeUntil < a.valid_until))),
-      )
-    )
-      reject("Close affected assignments first.");
-    const next = { ...dates, registration: d.registration, category: "road", site_id: d.siteId };
+  if ("name" in d) {
+    if (copy.sites.some((x) => x.name === d.name && x.id !== base.id))
+      reject("This site already exists.");
+    const next = { ...dates, name: d.name };
     if (old) Object.assign(old, next);
-    else copy.vehicles.push(next);
+    else copy.sites.push(next);
   } else if ("employeeCode" in d) {
     if (copy.drivers.some((x) => x.employee_code === d.employeeCode && x.id !== base.id))
       reject("This driver code is in use.");
@@ -242,11 +236,47 @@ export function changeDemo(
     if (old) Object.assign(old, next);
     else copy.drivers.push(next);
   } else {
-    if (copy.sites.some((x) => x.name === d.name && x.id !== base.id))
-      reject("This site already exists.");
-    const next = { ...dates, name: d.name };
+    const reg = d.registration ?? null;
+    const fcode = d.fleetCode ?? null;
+    const sno = d.serialNo ?? null;
+    const atype = d.assetType ?? "truck";
+    const category = categoryForAssetType(atype);
+    const idStatus =
+      d.identifierStatus ?? (reg ? "verified" : sno ? "serial_only" : "pending_plate");
+    if (reg && copy.vehicles.some((v) => v.id !== base.id && v.registration === reg))
+      reject("Registration already exists.");
+    if (fcode && copy.vehicles.some((v) => v.id !== base.id && v.fleet_code === fcode))
+      reject("Fleet code already exists.");
+    if (sno && copy.vehicles.some((v) => v.id !== base.id && v.serial_no === sno))
+      reject("Serial number already exists.");
+    if (
+      old &&
+      "category" in old &&
+      copy.assignments.some(
+        (a) =>
+          a.vehicle_id === old.id &&
+          usable(a) &&
+          (!d.active ||
+            d.siteId !== old.site_id ||
+            d.activeFrom > a.valid_from ||
+            (d.activeUntil && (!a.valid_until || d.activeUntil < a.valid_until)) ||
+            (category !== "road" && old.category === "road")),
+      )
+    )
+      reject("Close affected assignments first.");
+    const next = {
+      ...dates,
+      registration: reg,
+      fleet_code: fcode,
+      serial_no: sno,
+      year_of_manufacture: d.yearOfManufacture ?? null,
+      asset_type: atype,
+      identifier_status: idStatus,
+      category,
+      site_id: d.siteId,
+    };
     if (old) Object.assign(old, next);
-    else copy.sites.push(next);
+    else copy.vehicles.push(next);
   }
   return copy;
 }
@@ -261,6 +291,7 @@ export function supervisorFleet(data: Directory, today = colomboDay(new Date()))
   return data.vehicles
     .filter(
       (v) =>
+        v.category === "road" &&
         effective(v, today) === "Active" &&
         data.sites.some((s) => s.id === v.site_id && effective(s, today) === "Active") &&
         scope.some((a) => a.vehicle_id === v.id),
@@ -273,7 +304,7 @@ export function supervisorFleet(data: Directory, today = colomboDay(new Date()))
         answered: 0,
         status: "Not started" as const,
       }),
-      id: v.registration,
+      id: v.registration ?? v.serial_no ?? v.fleet_code ?? "Vehicle",
       site: data.sites.find((s) => s.id === v.site_id)?.name ?? "Unknown site",
     }));
 }

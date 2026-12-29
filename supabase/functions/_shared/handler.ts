@@ -691,7 +691,8 @@ export function handler(
         if (!validated.success) throw invalid();
         return reply(200, await account(api, actor, validated.data));
       }
-      if (ctx.role !== "senior" && ctx.role !== "admin") throw denied();
+      // Fleet mutations are restricted strictly to Administrator (owner policy 2026-12-29).
+      if (ctx.role !== "admin") throw denied();
       const validated = fleet.safeParse(input);
       if (!validated.success) throw invalid();
       return reply(

@@ -105,7 +105,14 @@ test("inactive migration seed exactly matches all 27 unsuggested road items", ()
     /revoke all on function private.install_road_demo\(\) from public,anon,authenticated,service_role/,
   );
   assert.doesNotMatch(seed, /(?:perform|select) private.install_road_demo/);
-  for (const file of ["foundation", "authorization", "inspections", "sync", "reporting"]) {
+  for (const file of [
+    "foundation",
+    "authorization",
+    "inspections",
+    "sync",
+    "reporting",
+    "fleet_assets",
+  ]) {
     const suite = readFileSync("supabase/tests/database/" + file + ".test.sql", "utf8");
     assert.equal(
       Number(suite.match(/select plan\((\d+)\)/)?.[1]),
@@ -191,4 +198,21 @@ test("Phase 5 reporting, audit and health RPCs are service-only with immutable p
     assert.ok(config.includes("[functions." + name + "]\nverify_jwt = true"), name);
   }
   assert.equal(config.match(/verify_jwt = false/g)?.length, 1);
+});
+
+test("migration 0007 locks fleet writes strictly to admin and adds industrial asset columns", () => {
+  const sql = readFileSync("supabase/migrations/0007_fleet_assets_and_admin_lock.sql", "utf8");
+  assert.match(sql, /^begin;[\s\S]*commit;\s*$/);
+  assert.match(sql, /create type public\.asset_type as enum/);
+  assert.match(sql, /if private\.require_actor\(p_actor, p_session\) <> 'admin' then/);
+  assert.match(sql, /p_operation in \('admin-users', 'fleet-mutate'\) and r <> 'admin'/);
+  assert.match(
+    sql,
+    /category := private\.category_for_asset_type|cat := private\.category_for_asset_type/,
+  );
+  assert.match(
+    sql,
+    /revoke all on function public\.staff_context[\s\S]+?from public, anon, authenticated;/,
+  );
+  assert.match(sql, /grant execute on function public\.staff_context[\s\S]+?to service_role;/);
 });

@@ -67,7 +67,7 @@ select throws_ok($$select public.staff_context(pg_temp.uid(1),pg_temp.uid(101),'
 select throws_ok($$select public.admin_change_scope(pg_temp.uid(5),pg_temp.uid(105),
  jsonb_build_object('action','disable','userId',pg_temp.uid(5),'version',1,'idempotencyKey',pg_temp.uid(80)))$$,
  '42501',null,'T02 cannot disable the only admin');
-select throws_ok($$select public.fleet_mutate(pg_temp.uid(4),pg_temp.uid(104),
+select throws_ok($$select public.fleet_mutate(pg_temp.uid(5),pg_temp.uid(105),
  jsonb_build_object('action','create','entity','assignments','idempotencyKey',pg_temp.uid(81),
  'data',jsonb_build_object('supervisorId',pg_temp.uid(2),'vehicleId',pg_temp.uid(21),'validFrom',private.colombo_today())))$$,
  '23P01',null,'No overlapping vehicle assignment');

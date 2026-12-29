@@ -17,7 +17,8 @@ import {
 const fields = {
   profiles: "id,version,display_name,role,active,must_change_password,site_memberships(site_id)",
   sites: "id,version,name,active,active_from,active_until",
-  vehicles: "id,version,site_id,registration,category,active,active_from,active_until",
+  vehicles:
+    "id,version,site_id,registration,fleet_code,serial_no,year_of_manufacture,asset_type,identifier_status,category,active,active_from,active_until",
   drivers: "id,version,site_id,display_name,employee_code,active,active_from,active_until",
   assignments: "id,version,supervisor_id,vehicle_id,valid_from,valid_until,cancelled_at",
 };

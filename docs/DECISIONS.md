@@ -237,3 +237,26 @@ Edge Runtime `1.70.0`).
 - **Separate password rate-limit bucket**. `private.staff_limits` tracks `password_calls` (5/min)
   separately from general operational `calls` (40/min) so an admin password reset immediately after
   active inspections does not lock the user out of `change-password` with `429`.
+
+## 29 December 2026 · Owner decision: Admin-only fleet writes and industrial asset model
+
+Approved by project owner (reference: conversation request `2026-12-29`). Real fleet records, plate
+numbers, serial numbers and client documents remain strictly outside Git.
+
+- **Fleet management locked to Administrator (`0007_fleet_assets_and_admin_lock.sql`)**. Only
+  `admin` may create, update or cancel sites, vehicles, drivers and assignments. Senior executives
+  are read-only on the fleet directory while keeping full submitted inspection visibility, defect
+  reviews, reports/CSV, read-only sync summary and reasoned additional-remarks corrections.
+- **Multi-type industrial fleet schema**. Added `public.asset_type` (`tipper`, `prime_mover`,
+  `trailer`, `truck`, `forklift`, `loader`, `other`), `fleet_code`, `serial_no`,
+  `year_of_manufacture`, `identifier_status` (`verified`, `serial_only`, `pending_plate`) and
+  nullable `registration` with partial unique indexes and server-derived `category` (`road`,
+  `trailer`, `equipment`). `inspections` and `daily_schedule_snapshots` snapshot
+  `vehicle_fleet_code_snapshot` alongside the fallback display identifier.
+- **Checklist gating preserved**. Only `category = 'road'` assets (`tipper`, `prime_mover`, `truck`)
+  are eligible for the provisional road checklist. Trailers and heavy equipment (`forklift`,
+  `loader`, `other`) can be registered, viewed and tracked as active or inactive/breakdown now, but
+  stay blocked from daily inspections until verified blank checklists are approved and published.
+- **Outside-Git bulk importer**. `scripts/fleet/import-assets.mjs` validates RFC 4180 CSVs, rejects
+  files inside the Git repository, flags pending plates and duplicates, defaults to dry-run and
+  applies idempotently through the audited `fleet-mutate` Edge Function.

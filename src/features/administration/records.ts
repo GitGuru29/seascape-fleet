@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { role, type Role, type Change } from "../../../supabase/functions/_shared/contracts.ts";
+import {
+  assetType,
+  identifierStatus,
+  role,
+  type AssetType,
+  type IdentifierStatus,
+  type Role,
+  type Change,
+} from "../../../supabase/functions/_shared/contracts.ts";
 
 const common = { id: z.uuid(), version: z.int().positive() };
 const active = {
@@ -28,7 +36,12 @@ export const schemas = {
     ...common,
     ...active,
     site_id: z.uuid(),
-    registration: z.string(),
+    registration: z.string().nullable(),
+    fleet_code: z.string().nullable().optional(),
+    serial_no: z.string().nullable().optional(),
+    year_of_manufacture: z.int().nullable().optional(),
+    asset_type: assetType.optional(),
+    identifier_status: identifierStatus.optional(),
     category: z.string(),
   }),
   assignments: z.object({
@@ -75,8 +88,33 @@ export const empty: Directory = {
   profiles: [],
   assignments: [],
 };
-export function canManage(r: Role, table: Entity) {
-  return r === "admin" || (r === "senior" && table !== "profiles");
+export const assetTypeNames: Record<AssetType, string> = {
+  tipper: "Tipper",
+  prime_mover: "Prime mover",
+  trailer: "Trailer",
+  truck: "Truck",
+  forklift: "Forklift",
+  loader: "Loader",
+  other: "Other equipment",
+};
+export const identifierStatusNames: Record<IdentifierStatus, string> = {
+  verified: "Verified plate",
+  serial_only: "Serial number only",
+  pending_plate: "Pending plate",
+};
+export function vehicleLabel(v: {
+  registration: string | null;
+  fleet_code?: string | null | undefined;
+  serial_no?: string | null | undefined;
+}) {
+  const idText = v.registration ?? v.serial_no ?? null;
+  if (v.fleet_code && idText) return v.fleet_code + " · " + idText;
+  if (v.fleet_code) return v.fleet_code + " (plate pending)";
+  return idText ?? "Unidentified vehicle";
+}
+// Fleet registration and mutations are restricted strictly to Administrator (owner policy 2026-12-29).
+export function canManage(r: Role, _table: Entity) {
+  return r === "admin";
 }
 export function effective(row: Row, today: string) {
   if ("valid_from" in row) {
@@ -96,7 +134,7 @@ export function describe(row: Row, data: Directory) {
     const vehicle = data.vehicles.find((v) => v.id === row.vehicle_id);
     const person = data.profiles.find((p) => p.id === row.supervisor_id);
     return [
-      vehicle?.registration ?? "Assigned vehicle",
+      vehicle ? vehicleLabel(vehicle) : "Assigned vehicle",
       person?.display_name ?? "Supervisor",
       row.valid_from + " – " + (row.valid_until ?? "Ongoing"),
     ] as const;
@@ -108,7 +146,15 @@ export function describe(row: Row, data: Directory) {
       row.site_memberships.map((s) => site(s.site_id)).join(", "),
     ] as const;
   const dates = row.active_from + " – " + (row.active_until ?? "Ongoing");
-  if ("registration" in row) return [row.registration, site(row.site_id), dates] as const;
+  if ("category" in row) {
+    const parts = [
+      row.asset_type ? assetTypeNames[row.asset_type] : "Vehicle",
+      site(row.site_id),
+      row.year_of_manufacture ? String(row.year_of_manufacture) : null,
+      row.category !== "road" ? "checklist pending" : null,
+    ].filter(Boolean);
+    return [vehicleLabel(row), parts.join(" · "), dates] as const;
+  }
   if ("employee_code" in row)
     return [row.display_name, row.employee_code + " · " + site(row.site_id), dates] as const;
   return [row.name, "Depot", dates] as const;

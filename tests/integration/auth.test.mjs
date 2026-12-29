@@ -128,6 +128,28 @@ test(
     );
     assert.equal(
       (
+        await edge("fleet-mutate", senior.token, {
+          action: "create",
+          entity: "sites",
+          data: { ...dates, name: "Blocked senior site" },
+          idempotencyKey: id(),
+        })
+      ).status,
+      403,
+    );
+    const forklift = await create("vehicles", {
+      ...dates,
+      siteId: siteA.id,
+      registration: null,
+      fleetCode: "FLT-" + run.toUpperCase(),
+      serialNo: "SER-" + run.toUpperCase(),
+      yearOfManufacture: 2025,
+      assetType: "forklift",
+      identifierStatus: "serial_only",
+    });
+    assert.ok(forklift.id);
+    assert.equal(
+      (
         await edge("admin-users", senior.token, {
           action: "disable",
           userId: adminId,

@@ -13,11 +13,18 @@ const dates = { active: true, activeFrom: today, activeUntil: null };
 const data = sampleDirectory();
 const [admin, senior, junior, supervisor] = data.profiles;
 const siteId = data.sites[0]!.id;
-test("only administrators can manage accounts, only administrators and seniors manage fleet", () => {
+test("only administrators can manage accounts and fleet records", () => {
   for (const role of ["admin", "senior", "supervisor", "junior"] as const) {
-    assert.equal(canManage(role, "vehicles"), role === "senior" || role === "admin");
+    assert.equal(canManage(role, "vehicles"), role === "admin");
+    assert.equal(canManage(role, "sites"), role === "admin");
+    assert.equal(canManage(role, "drivers"), role === "admin");
+    assert.equal(canManage(role, "assignments"), role === "admin");
     assert.equal(canManage(role, "profiles"), role === "admin");
   }
+  assert.throws(
+    () => changeDemo(data, senior!, { ...base, entity: "sites", data: { name: "New", ...dates } }),
+    /Access denied/,
+  );
   assert.throws(
     () => changeDemo(data, junior!, { ...base, entity: "sites", data: { name: "New", ...dates } }),
     /Access denied/,
@@ -33,8 +40,8 @@ test("only administrators can manage accounts, only administrators and seniors m
     /cannot be changed/,
   );
 });
-test("create and update sites, vehicles and drivers with version conflict protection", () => {
-  const added = changeDemo(data, senior!, {
+test("admin creates and updates sites, vehicles, equipment and drivers with version protection", () => {
+  const added = changeDemo(data, admin!, {
     ...base,
     entity: "sites",
     data: { name: "Second site", ...dates },
@@ -53,13 +60,52 @@ test("create and update sites, vehicles and drivers with version conflict protec
   const renamed = changeDemo(data, admin!, { ...edit, id: siteId });
   assert.equal(supervisorFleet(renamed)[0]?.site, "New site");
   assert.throws(() => changeDemo(moved, admin!, edit), /changed/);
-  const vehicle = changeDemo(moved, senior!, {
+  const vehicle = changeDemo(moved, admin!, {
     ...base,
     entity: "vehicles",
-    data: { siteId: site.id, registration: "TEST-007", ...dates },
+    data: {
+      siteId: site.id,
+      registration: "TEST-007",
+      fleetCode: "TEST-T-01",
+      yearOfManufacture: 2024,
+      assetType: "tipper",
+      identifierStatus: "verified",
+      ...dates,
+    },
   });
-  assert.equal(supervisorFleet(vehicle).length, 6);
-  const addedDriver = changeDemo(vehicle, admin!, {
+  const forklift = changeDemo(vehicle, admin!, {
+    ...base,
+    entity: "vehicles",
+    data: {
+      siteId: site.id,
+      registration: null,
+      fleetCode: "TEST-F-01",
+      serialNo: "SER-9001",
+      yearOfManufacture: 2025,
+      assetType: "forklift",
+      identifierStatus: "serial_only",
+      ...dates,
+    },
+  });
+  assert.equal(forklift.vehicles.at(-1)?.category, "equipment");
+  assert.equal(supervisorFleet(forklift).length, 6);
+  assert.throws(
+    () =>
+      changeDemo(forklift, admin!, {
+        ...base,
+        entity: "vehicles",
+        data: {
+          siteId: site.id,
+          registration: "TEST-008",
+          fleetCode: "TEST-F-01",
+          assetType: "truck",
+          identifierStatus: "verified",
+          ...dates,
+        },
+      }),
+    /Fleet code already exists/,
+  );
+  const addedDriver = changeDemo(forklift, admin!, {
     ...base,
     entity: "drivers",
     data: { siteId: site.id, displayName: "Test driver", employeeCode: "TEST-D", ...dates },

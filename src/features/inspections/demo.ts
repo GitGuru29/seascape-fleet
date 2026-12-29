@@ -113,9 +113,11 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
     actor ?? fail("This demo account is unavailable. Reload to restore the sample accounts.");
   const fleet = supervisorFleet(data);
   const records = store.records;
+  const rowId = (row: Directory["vehicles"][number]) =>
+    row.registration ?? row.serial_no ?? row.fleet_code ?? "Vehicle";
   const today = (): Entry[] =>
     fleet.map((v) => {
-      const row = data.vehicles.find((x) => x.registration === v.id)!;
+      const row = data.vehicles.find((x) => rowId(x) === v.id)!;
       const existing = records.filter(
         (x) =>
           x.vehicleId === row.id &&
@@ -136,7 +138,7 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
     fleet.some((v) =>
       data.vehicles.some(
         (row) =>
-          row.registration === v.id && row.id === record.vehicleId && row.site_id === record.siteId,
+          rowId(row) === v.id && row.id === record.vehicleId && row.site_id === record.siteId,
       ),
     );
   const scoped = (x: Inspection) =>

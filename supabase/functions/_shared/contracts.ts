@@ -2,6 +2,31 @@ import { z } from "zod";
 
 export const role = z.enum(["supervisor", "junior", "senior", "admin"]);
 export type Role = z.infer<typeof role>;
+export const assetType = z.enum([
+  "tipper",
+  "prime_mover",
+  "trailer",
+  "truck",
+  "forklift",
+  "loader",
+  "other",
+]);
+export type AssetType = z.infer<typeof assetType>;
+export const identifierStatus = z.enum([
+  "verified",
+  "pending_plate",
+  "serial_only",
+]);
+export type IdentifierStatus = z.infer<typeof identifierStatus>;
+export function categoryForAssetType(
+  type: AssetType,
+): "road" | "trailer" | "equipment" {
+  if (type === "trailer") return "trailer";
+  if (type === "forklift" || type === "loader" || type === "other") {
+    return "equipment";
+  }
+  return "road";
+}
 const name = z.string().trim().min(1).max(120);
 const uuid = z.uuid();
 const version = z.int().positive();
@@ -54,8 +79,28 @@ const directory = z.discriminatedUnion("entity", [
     data: z.strictObject({
       ...activeDates,
       siteId,
-      registration: z.string().trim().toUpperCase().min(1).max(32),
-    }),
+      registration: z.string().trim().toUpperCase().min(1).max(32).nullable()
+        .optional(),
+      fleetCode: z.string().trim().toUpperCase().min(2).max(32).nullable()
+        .optional(),
+      serialNo: z.string().trim().min(1).max(64).nullable().optional(),
+      yearOfManufacture: z.int().min(1950).max(2100).nullable().optional(),
+      assetType: assetType.optional(),
+      identifierStatus: identifierStatus.optional(),
+    }).refine(
+      (v) => {
+        const reg = v.registration ?? null;
+        const serial = v.serialNo ?? null;
+        const code = v.fleetCode ?? null;
+        const status = v.identifierStatus ??
+          (reg ? "verified" : serial ? "serial_only" : "pending_plate");
+        if (!reg && !serial && !code) return false;
+        if (status === "verified") return !!reg;
+        if (status === "serial_only") return !!serial;
+        return !!code;
+      },
+      "Provide a valid plate number, serial number or fleet code matching identifier status.",
+    ),
   }),
   z.strictObject({
     entity: z.literal("drivers"),

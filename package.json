@@ -37,7 +37,8 @@
     "bootstrap:google": "node scripts/bootstrap-google/index.mjs",
     "manifest:create": "node scripts/backup/manifest.mjs create",
     "manifest:verify": "node scripts/backup/manifest.mjs verify",
-    "report:capacity": "node scripts/hardening/capacity-report.mjs"
+    "report:capacity": "node scripts/hardening/capacity-report.mjs",
+    "fleet:import": "node scripts/fleet/import-assets.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

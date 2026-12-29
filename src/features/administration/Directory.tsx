@@ -14,17 +14,26 @@ import {
   CalendarRange,
 } from "lucide-react";
 import { Dialog } from "../../components/Dialog";
-import { accounts, fleet, type Role } from "../../../supabase/functions/_shared/contracts";
+import {
+  accounts,
+  fleet,
+  type AssetType,
+  type IdentifierStatus,
+  type Role,
+} from "../../../supabase/functions/_shared/contracts";
 import { colomboDay } from "../../lib/dates";
 import {
+  assetTypeNames,
   canManage,
   describe,
   effective,
   fleetTabs,
+  identifierStatusNames,
   labels,
   pageSize,
   roleNames,
   singular,
+  vehicleLabel,
   type AdminAction,
   type Directory,
   type Entity,
@@ -59,6 +68,13 @@ function Editor({
   const [key, setKey] = useState(() => crypto.randomUUID());
   const basic = row && "active_from" in row ? row : undefined;
   const assign = row && "valid_from" in row ? row : undefined;
+  const vehicleRow = row && "category" in row ? row : undefined;
+  const [selectedAssetType, setSelectedAssetType] = useState<AssetType>(
+    vehicleRow?.asset_type ?? "tipper",
+  );
+  const [selectedIdStatus, setSelectedIdStatus] = useState<IdentifierStatus>(
+    vehicleRow?.identifier_status ?? "verified",
+  );
   const [today] = useState(() => colomboDay(new Date()));
   const title =
     action === "update" || action === "create"
@@ -87,6 +103,21 @@ function Editor({
       activeFrom: value("activeFrom"),
       activeUntil: value("activeUntil") || null,
     };
+    const vehicleData =
+      table === "vehicles"
+        ? {
+            siteId: value("siteId"),
+            registration: value("registration").toUpperCase() || null,
+            fleetCode: value("fleetCode").toUpperCase() || null,
+            serialNo: value("serialNo") || null,
+            yearOfManufacture: value("yearOfManufacture")
+              ? Number(value("yearOfManufacture"))
+              : null,
+            assetType: selectedAssetType,
+            identifierStatus: selectedIdStatus,
+            ...dates,
+          }
+        : undefined;
     const parsed =
       table === "profiles"
         ? accounts.safeParse({
@@ -107,7 +138,9 @@ function Editor({
                   data:
                     table === "assignments"
                       ? { ...fields, validUntil: value("validUntil") || null }
-                      : { ...fields, ...dates },
+                      : table === "vehicles"
+                        ? vehicleData
+                        : { ...fields, ...dates },
                 }
               : {}),
           });
@@ -232,15 +265,85 @@ function Editor({
               </label>
             )}
             {saving && table === "vehicles" && (
-              <label>
-                Vehicle registration
-                <input
-                  name="registration"
-                  maxLength={32}
-                  defaultValue={basic && "registration" in basic ? basic.registration : ""}
-                  required
-                />
-              </label>
+              <>
+                <label>
+                  Asset type
+                  <select
+                    name="assetType"
+                    value={selectedAssetType}
+                    onChange={(e) => setSelectedAssetType(e.target.value as AssetType)}
+                  >
+                    {Object.entries(assetTypeNames).map(([k, v]) => (
+                      <option value={k} key={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Identifier status
+                  <select
+                    name="identifierStatus"
+                    value={selectedIdStatus}
+                    onChange={(e) => setSelectedIdStatus(e.target.value as IdentifierStatus)}
+                  >
+                    {Object.entries(identifierStatusNames).map(([k, v]) => (
+                      <option value={k} key={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Fleet code
+                  <input
+                    name="fleetCode"
+                    maxLength={32}
+                    placeholder={demo ? "e.g. DEMO-V-07" : "e.g. FLT-01"}
+                    defaultValue={vehicleRow?.fleet_code ?? ""}
+                    required={selectedIdStatus === "pending_plate"}
+                  />
+                </label>
+                <label>
+                  {selectedIdStatus === "verified"
+                    ? "Vehicle registration"
+                    : "Vehicle registration (optional)"}
+                  <input
+                    name="registration"
+                    maxLength={32}
+                    defaultValue={vehicleRow?.registration ?? ""}
+                    required={selectedIdStatus === "verified"}
+                  />
+                </label>
+                <label>
+                  {selectedIdStatus === "serial_only"
+                    ? "Serial number"
+                    : "Serial number (optional)"}
+                  <input
+                    name="serialNo"
+                    maxLength={64}
+                    defaultValue={vehicleRow?.serial_no ?? ""}
+                    required={selectedIdStatus === "serial_only"}
+                  />
+                </label>
+                <label>
+                  Year of manufacture (optional)
+                  <input
+                    name="yearOfManufacture"
+                    type="number"
+                    min={1950}
+                    max={2100}
+                    step={1}
+                    defaultValue={vehicleRow?.year_of_manufacture ?? ""}
+                  />
+                </label>
+                {["trailer", "forklift", "loader", "other"].includes(selectedAssetType) && (
+                  <p>
+                    Registered in fleet directory. Daily inspections stay disabled until an approved
+                    checklist is published for this asset type.
+                  </p>
+                )}
+              </>
             )}
             {saving && table === "drivers" && (
               <>
@@ -322,10 +425,10 @@ function Editor({
                       <select name="vehicleId" defaultValue="" required>
                         <option value="">Select vehicle</option>
                         {data.vehicles
-                          .filter((v) => v.active)
+                          .filter((v) => v.active && v.category === "road")
                           .map((v) => (
                             <option key={v.id} value={v.id}>
-                              {v.registration}
+                              {vehicleLabel(v)}
                             </option>
                           ))}
                       </select>
@@ -437,8 +540,13 @@ export function DirectoryPanel({
           <h1>{users ? "Users" : allowed ? "Fleet management" : "Fleet directory"}</h1>
           <p className="subtitle">
             {demo
-              ? "Synthetic records · Changes reset on reload"
-              : roleNames[actor.role] + " · " + actor.display_name}
+              ? allowed
+                ? "Synthetic records · Changes reset on reload"
+                : "View only · Managed by Administrator"
+              : roleNames[actor.role] +
+                " · " +
+                actor.display_name +
+                (allowed || users ? "" : " · View only (managed by Administrator)")}
           </p>
         </div>
         {allowed && (

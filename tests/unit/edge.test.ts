@@ -100,10 +100,11 @@ test("T02/T04 client identity overrides, role changes, unknown fields and malfor
   assert.equal(fleet.safeParse({ ...site, entity: "profiles" }).success, false);
   assert.equal(password.safeParse({ newPassword: actor, temporaryPassword: actor }).success, false);
 });
-test("T02/T03 supervisor and inactive/pending access stop before staff side effects", async () => {
+test("T02/T03 supervisor, senior and inactive/pending access stop before fleet side effects", async () => {
   for (const op of ["admin-users", "fleet-mutate"] as const) {
     for (const context of [
       Response.json({ role: "supervisor" }),
+      Response.json({ role: "senior" }),
       Response.json({ code: "42501" }, { status: 403 }),
     ]) {
       const { calls, send } = mock(op, (c) =>

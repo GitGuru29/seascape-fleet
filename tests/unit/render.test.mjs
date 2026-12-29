@@ -21,7 +21,7 @@ test("the preview routes render their own workspace with explicit demo labeling"
     "/supervisor/history": "Inspection history",
     "/supervisor/checklist": "Road checklist",
     "/executive": "Fleet overview",
-    "/executive/vehicles": "Fleet management",
+    "/executive/vehicles": "Fleet directory",
     "/executive/inspections": "Submitted inspections",
     "/executive/defects": "Defects",
     "/executive/reports": "Reports",
@@ -79,13 +79,16 @@ test("default production bundle excludes operational templates, demo records and
   );
 });
 
-test("admin preview is editable while the executive workspace cannot manage accounts", () => {
+test("admin preview is editable while the executive workspace is read-only for fleet and accounts", () => {
   const admin = render("/admin/users");
   assert.match(admin, /Add <!-- -->account|Add account/);
   assert.match(admin, /Disable Supervisor 02/);
   assert.doesNotMatch(admin, /Disable Administrator 01/);
+  const adminFleet = render("/admin/fleet");
+  assert.match(adminFleet, /Add <!-- -->vehicle|Add vehicle/);
   const senior = render("/executive/vehicles");
-  assert.match(senior, /Add vehicle/);
+  assert.doesNotMatch(senior, /Add <!-- -->vehicle|Add vehicle/);
+  assert.match(senior, /View only/);
   assert.doesNotMatch(senior, /\/admin\/users/);
 });
 

@@ -1,4 +1,4 @@
-# Implementation progress
+yep# Implementation progress
 
 ## Phase 0 · Discovery · 29 December 2026
 
@@ -393,3 +393,93 @@ and desktop inspection of all 16 demo routes passed.**
 - Production launch remains **NO-GO** pending A01–A18 approvals, real Google sandbox tests, restore
   drill, manual UAT, wiring production Auth SDK (replacing locked `src/main.tsx` prod gate) and
   explicit owner authorization for Phase 7.
+
+## Fleet assets and Admin-only lock · 29 December 2026
+
+**Implemented and verified live on local Supabase (`0001`–`0007`, 213/213 pgTAP assertions).** Zero
+real plate numbers, serial numbers or client fleet files were added to Git.
+
+### Changes
+
+- Forward migration `0007_fleet_assets_and_admin_lock.sql` adds `public.asset_type`, `fleet_code`,
+  `serial_no`, `year_of_manufacture`, `identifier_status`, nullable `registration` with partial
+  unique indexes, server-derived `category` (`road`, `trailer`, `equipment`) and
+  `vehicle_fleet_code_snapshot` on inspections and schedule snapshots.
+- Locked `staff_context('fleet-mutate')`, `fleet_mutate`, Edge `handler.ts` and `canManage()`
+  strictly to `admin`. Senior executives now see a read-only **Fleet directory** on
+  `/executive/vehicles` with zero write buttons.
+- Updated `contracts.ts`, `Directory.tsx`, `records.ts`, `demo.ts`, `auth/api.ts`,
+  `inspections/remote.ts`, `inspections/demo.ts` and `reporting/demo.ts` for all six asset types,
+  optional plates, serial numbers, fleet codes, years and server-enforced non-road draft blocking.
+- Added [scripts/fleet/import-assets.mjs](../scripts/fleet/import-assets.mjs)
+  (`npm run fleet:import`) with outside-Git path guard, RFC 4180 parsing, duplicate/year/identifier
+  validation, dry-run summary and replay-safe local apply via `fleet-mutate`.
+- Added `supabase/tests/database/fleet_assets.test.sql` (20 assertions) and
+  `tests/unit/fleet-import.test.mjs`, updated `authorization.test.sql`, `database.test.ts`,
+  `edge.test.ts`, `management.test.ts`, `render.test.mjs` and `tests/integration/auth.test.mjs`.
+  Regenerated `src/types/database.generated.ts` from live local Postgres 17.
+
+### Verification
+
+| Command or inspection                                           | Observed result                                                                                       |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `npm run format`, `npm run check`, `check:edge`, `build:demo`   | Passed (0 warnings/errors, **75/75** Node tests, 16 Edge Functions, locked prod + demo builds).       |
+| `npm run db:reset`                                              | Clean reset applied migrations `0001`–`0007` on local Postgres 17.                                    |
+| `npm run db:test`                                               | Passed **213/213** pgTAP assertions across 6 suites (0.07s).                                          |
+| `npm run db:types` and `tsc --noEmit`                           | Regenerated `src/types/database.generated.ts`; typecheck passed below.                                |
+| `npm run test:local` and `npm run sync:local`                   | Passed live (6.47s), incl. senior `403` fleet block & forklift creation; sync `{ done: 3, dead: 0 }`. |
+| Privacy scan on Git diff (zero real plates/serials/fleet codes) | Passed below.                                                                                         |
+| Remaining open gates                                            | Missing/duplicate fleet fields, site grouping, non-road checklists, user list, login UX, Google test. |
+
+### Next task
+
+Confirm with Seascape: missing plate for pending unit, duplicate row confirmation, site grouping for
+multi-type depots, clean blank checklists for trailers/forklifts/loaders, employee list and daily
+schedule rules. Import the private fleet CSV outside Git with `npm run fleet:import` (dry-run first)
+once confirmed, then complete remaining launch gates (Google sandbox, restore drill, UAT, production
+Auth SDK wiring) before authorizing Phase 7 deployment.
+
+## Fleet assets and Admin-only lock · 29 December 2026
+
+**Implemented and verified live on local Supabase (`0001`–`0007`, 213/213 pgTAP assertions).** Zero
+real plate numbers, serial numbers or client fleet files were added to Git.
+
+### Changes
+
+- Forward migration `0007_fleet_assets_and_admin_lock.sql` adds `public.asset_type`, `fleet_code`,
+  `serial_no`, `year_of_manufacture`, `identifier_status`, nullable `registration` with partial
+  unique indexes, server-derived `category` (`road`, `trailer`, `equipment`) and
+  `vehicle_fleet_code_snapshot` on inspections and schedule snapshots.
+- Locked `staff_context('fleet-mutate')`, `fleet_mutate`, Edge `handler.ts` and `canManage()`
+  strictly to `admin`. Senior executives now see a read-only **Fleet directory** on
+  `/executive/vehicles` with zero write buttons.
+- Updated `contracts.ts`, `Directory.tsx`, `records.ts`, `demo.ts`, `auth/api.ts`,
+  `inspections/remote.ts`, `inspections/demo.ts` and `reporting/demo.ts` for all six asset types,
+  optional plates, serial numbers, fleet codes, years and server-enforced non-road draft blocking.
+- Added [scripts/fleet/import-assets.mjs](../scripts/fleet/import-assets.mjs) (`npm run fleet:import`)
+  with outside-Git path guard, RFC 4180 parsing, duplicate/year/identifier validation, dry-run
+  summary and replay-safe local apply via `fleet-mutate`.
+- Added `supabase/tests/database/fleet_assets.test.sql` (20 assertions) and
+  `tests/unit/fleet-import.test.mjs`, updated `authorization.test.sql`, `database.test.ts`,
+  `edge.test.ts`, `management.test.ts`, `render.test.mjs` and `tests/integration/auth.test.mjs`.
+  Regenerated `src/types/database.generated.ts` from live local Postgres 17.
+
+### Verification
+
+| Command or inspection                                            | Observed result                                                                                       |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `npm run format`, `npm run check`, `check:edge`, `build:demo`    | Passed (0 warnings/errors, **75/75** Node tests, 16 Edge Functions, locked prod + demo builds).       |
+| `npm run db:reset`                                               | Clean reset applied migrations `0001`–`0007` on local Postgres 17.                                    |
+| `npm run db:test`                                                | Passed **213/213** pgTAP assertions across 6 suites (0.07s).                                          |
+| `npm run db:types` and `tsc --noEmit`                            | Regenerated `src/types/database.generated.ts`; typecheck passed below.                                |
+| `npm run test:local` and `npm run sync:local`                    | Passed live (6.47s), incl. senior `403` fleet block & forklift creation; sync `{ done: 3, dead: 0 }`. |
+| Privacy scan on Git diff (zero real plates/serials/fleet codes)  | Passed below.                                                                                         |
+| Remaining open gates                                             | Missing/duplicate fleet fields, site grouping, non-road checklists, user list, login UX, Google test. |
+
+### Next task
+
+Confirm with Seascape: missing plate for pending unit, duplicate row confirmation, site grouping for
+multi-type depots, clean blank checklists for trailers/forklifts/loaders, employee list and daily
+schedule rules. Import the private fleet CSV outside Git with `npm run fleet:import` (dry-run first)
+once confirmed, then complete remaining launch gates (Google sandbox, restore drill, UAT, production
+Auth SDK wiring) before authorizing Phase 7 deployment.

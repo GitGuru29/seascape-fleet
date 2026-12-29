@@ -202,6 +202,7 @@ export type Database = {
           schedule_date: string
           site_id: string
           site_name_snapshot: string
+          vehicle_fleet_code_snapshot: string | null
           vehicle_id: string
           vehicle_registration_snapshot: string
         }
@@ -214,6 +215,7 @@ export type Database = {
           schedule_date: string
           site_id: string
           site_name_snapshot: string
+          vehicle_fleet_code_snapshot?: string | null
           vehicle_id: string
           vehicle_registration_snapshot: string
         }
@@ -226,6 +228,7 @@ export type Database = {
           schedule_date?: string
           site_id?: string
           site_name_snapshot?: string
+          vehicle_fleet_code_snapshot?: string | null
           vehicle_id?: string
           vehicle_registration_snapshot?: string
         }
@@ -544,6 +547,7 @@ export type Database = {
           supervisor_name_snapshot: string
           template_id: string
           updated_at: string
+          vehicle_fleet_code_snapshot: string | null
           vehicle_id: string
           vehicle_registration_snapshot: string
         }
@@ -567,6 +571,7 @@ export type Database = {
           supervisor_name_snapshot: string
           template_id: string
           updated_at?: string
+          vehicle_fleet_code_snapshot?: string | null
           vehicle_id: string
           vehicle_registration_snapshot: string
         }
@@ -590,6 +595,7 @@ export type Database = {
           supervisor_name_snapshot?: string
           template_id?: string
           updated_at?: string
+          vehicle_fleet_code_snapshot?: string | null
           vehicle_id?: string
           vehicle_registration_snapshot?: string
         }
@@ -836,34 +842,49 @@ export type Database = {
           active: boolean
           active_from: string
           active_until: string | null
+          asset_type: Database["public"]["Enums"]["asset_type"]
           category: string
           created_at: string
+          fleet_code: string | null
           id: string
-          registration: string
+          identifier_status: string
+          registration: string | null
+          serial_no: string | null
           site_id: string
           version: number
+          year_of_manufacture: number | null
         }
         Insert: {
           active?: boolean
           active_from?: string
           active_until?: string | null
+          asset_type?: Database["public"]["Enums"]["asset_type"]
           category: string
           created_at?: string
+          fleet_code?: string | null
           id?: string
-          registration: string
+          identifier_status?: string
+          registration?: string | null
+          serial_no?: string | null
           site_id: string
           version?: number
+          year_of_manufacture?: number | null
         }
         Update: {
           active?: boolean
           active_from?: string
           active_until?: string | null
+          asset_type?: Database["public"]["Enums"]["asset_type"]
           category?: string
           created_at?: string
+          fleet_code?: string | null
           id?: string
-          registration?: string
+          identifier_status?: string
+          registration?: string | null
+          serial_no?: string | null
           site_id?: string
           version?: number
+          year_of_manufacture?: number | null
         }
         Relationships: [
           {
@@ -1017,6 +1038,14 @@ export type Database = {
     Enums: {
       answer_value: "ok" | "defect" | "na"
       app_role: "supervisor" | "junior" | "senior" | "admin"
+      asset_type:
+        | "tipper"
+        | "prime_mover"
+        | "trailer"
+        | "truck"
+        | "forklift"
+        | "loader"
+        | "other"
       defect_state: "open" | "under_review" | "resolved" | "closed"
       evidence_state: "reserved" | "ready" | "failed" | "removed"
       inspection_state: "draft" | "submitted"
@@ -1150,6 +1179,15 @@ export const Constants = {
     Enums: {
       answer_value: ["ok", "defect", "na"],
       app_role: ["supervisor", "junior", "senior", "admin"],
+      asset_type: [
+        "tipper",
+        "prime_mover",
+        "trailer",
+        "truck",
+        "forklift",
+        "loader",
+        "other",
+      ],
       defect_state: ["open", "under_review", "resolved", "closed"],
       evidence_state: ["reserved", "ready", "failed", "removed"],
       inspection_state: ["draft", "submitted"],
