@@ -219,3 +219,46 @@ test("pilot configuration accepts only local URLs and public keys", () => {
     key: "sb_publishable_example",
   });
 });
+
+test("inspection endpoints verify actor, preserve draft conflict codes and support PATCH", async () => {
+  const body = {
+    id: target,
+    expectedVersion: 1,
+    header: { driverId: null, mileageKm: null, additionalRemarks: "", attested: false },
+    answers: [],
+  };
+  const save = mock("inspection-draft");
+  assert.equal((await save.send(body)).status, 422);
+  assert.equal(
+    (await save.send({ ...body, actorId: actor }, bearer(), config.origins[0], "PATCH")).status,
+    422,
+  );
+  assert.equal((await save.send(body, bearer(), config.origins[0], "PATCH")).status, 200);
+  const last = save.calls.at(-1)!;
+  assert.equal(last.path, "/rest/v1/rpc/save_draft");
+  assert.deepEqual(last.body, { p_actor: actor, p_session: session, p_body: body });
+  const create = mock("inspection-draft");
+  assert.equal(
+    (await create.send({ action: "create", clientDraftId: target, vehicleId: id() })).status,
+    200,
+  );
+  assert.ok(create.calls.at(-1)?.path.endsWith("/create_draft"));
+  for (const [code, status, expected] of [
+    ["40001", 409, "DRAFT_CONFLICT"],
+    ["P0408", 409, "ALREADY_INSPECTED"],
+    ["P0423", 422, "EVIDENCE_INCOMPLETE"],
+    ["42501", 403, "FORBIDDEN"],
+    ["P0410", 409, "EXPIRED_DRAFT"],
+  ] as const) {
+    const endpoint = mock("submit-inspection", (c) =>
+      c.path.endsWith("finalize_inspection")
+        ? Response.json({ code, message: config.service }, { status: 400 })
+        : undefined,
+    );
+    const response = await endpoint.send({ draftId: target, expectedVersion: 2 });
+    assert.equal(response.status, status);
+    const result = await response.json();
+    assert.equal(result.error.code, expected);
+    assert.ok(!JSON.stringify(result).includes(config.service));
+  }
+});

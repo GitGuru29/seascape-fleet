@@ -68,7 +68,7 @@ function Navigation({ workspace, close }: { workspace: Workspace; close?: () => 
           </p>
           <p>
             Use Administrator to manage test accounts and assignments. All changes reset when you
-            reload. No credentials or inspections are submitted.
+            reload. Try a daily inspection on an assigned truck. Sample submissions stay in memory.
           </p>
         </Dialog>
       )}

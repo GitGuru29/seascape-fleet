@@ -30,6 +30,7 @@ export const layouts = {
     links: [
       { path: "/admin/fleet", name: "Fleet", icon: Truck },
       { path: "/admin/users", name: "Users", icon: UsersRound },
+      { path: "/admin/inspections", name: "Inspections", icon: ClipboardList },
       { path: "/admin/templates", name: "Templates", icon: Layers3 },
     ],
   },

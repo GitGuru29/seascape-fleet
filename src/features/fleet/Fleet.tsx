@@ -12,7 +12,7 @@ import {
 import { Link } from "react-router-dom";
 import { Dialog } from "../../components/Dialog";
 import { dayLabel } from "../../lib/dates";
-import { filterFleet, filters, vehicles, type Filter, type Status, type Vehicle } from "./demo";
+import { filterFleet, filters, type Filter, type Status, type Vehicle } from "./demo";
 import { VehicleArt } from "./VehicleArt";
 import template from "../../../docs/demo-road-v1.json";
 
@@ -31,12 +31,12 @@ function VehicleDetails({
   showStatus,
   item,
   close,
-  checklist,
+  own,
 }: {
   showStatus: boolean;
   item: Vehicle;
   close: () => void;
-  checklist?: string | undefined;
+  own: boolean;
 }) {
   return (
     <Dialog title={item.id} close={close}>
@@ -69,31 +69,32 @@ function VehicleDetails({
           </>
         )}
       </dl>
-      <p>Sample vehicle only. Inspection entry and submission are unavailable in this preview.</p>
-      {checklist && (
-        <Link className="primary" to={checklist}>
-          View road checklist <ArrowRight size={17} />
-        </Link>
-      )}
+      <p>Daily road checklist · Provisional v1 · Local demo</p>
+      <Link
+        className="primary"
+        to={
+          (own ? "/supervisor/" : "/executive/") +
+          "inspections/" +
+          (item.inspectionId ?? "new?vehicle=" + item.vehicleId)
+        }
+      >
+        {item.status === "Submitted"
+          ? "View submitted record"
+          : item.inspectionId
+            ? "Continue inspection"
+            : "New inspection"}{" "}
+        <ArrowRight size={17} />
+      </Link>
     </Dialog>
   );
 }
-type View = "today" | "history" | "directory" | "overview" | "records";
+type View = "today" | "overview";
 const titles: Record<View, string> = {
   today: "Today's fleet",
-  history: "Inspection history",
-  directory: "Vehicles",
   overview: "Fleet overview",
-  records: "Submitted inspections",
 };
 
-export function Fleet({
-  view,
-  assigned = vehicles,
-}: {
-  view: View;
-  assigned?: readonly Vehicle[];
-}) {
+export function Fleet({ view, assigned }: { view: View; assigned: readonly Vehicle[] }) {
   const [today, setToday] = useState(() => dayLabel(new Date()));
   useEffect(() => {
     const timer = window.setInterval(() => setToday(dayLabel(new Date())), 60_000);
@@ -103,13 +104,7 @@ export function Fleet({
   const [filter, setFilter] = useState<Filter>("All vehicles");
   const [selected, setSelected] = useState<Vehicle | null>(null);
   const isToday = view === "today";
-  const directory = view === "directory";
-  const own = isToday || view === "history";
-  const dataset = isToday
-    ? assigned
-    : directory
-      ? vehicles
-      : vehicles.filter((v) => v.status === "Submitted");
+  const dataset = assigned;
   const rows = filterFleet(dataset, filter, query);
   return (
     <>
@@ -153,9 +148,7 @@ export function Fleet({
           </fieldset>
         ) : (
           <p className="intro">
-            {directory
-              ? "Demo depot · Road vehicles"
-              : "Submitted sample records only. No operating schedule is configured."}
+            Submitted sample records only. No operating schedule is configured.
           </p>
         )}
         <output className="sr-only">{rows.length} vehicles shown</output>
@@ -168,7 +161,7 @@ export function Fleet({
               aria-haspopup="dialog"
             >
               <div className="vehicle-scene">
-                {!directory && <Badge status={v.status} />}
+                <Badge status={v.status} />
                 <VehicleArt vehicle={v} />
               </div>
               <div className="vehicle-label">
@@ -199,16 +192,13 @@ export function Fleet({
         )}
         <p className="footnote">
           Sample inspections ·{" "}
-          {isToday ? "Select a vehicle to view its details." : "All records are fictional."}
+          {isToday
+            ? "Select a vehicle to start, continue or view an inspection."
+            : "All records are fictional."}
         </p>
       </section>
       {selected && (
-        <VehicleDetails
-          showStatus={!directory}
-          item={selected}
-          close={() => setSelected(null)}
-          checklist={own ? "/supervisor/checklist" : undefined}
-        />
+        <VehicleDetails showStatus item={selected} close={() => setSelected(null)} own={isToday} />
       )}
     </>
   );

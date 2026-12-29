@@ -52,3 +52,61 @@ test("authorization migration explicitly limits all public RPCs and exposes no c
   assert.match(sql, /s\.created_at>=p\.valid_after/);
   assert.match(sql, /role_of_me\(\)='supervisor' and i.supervisor_id=auth\.uid\(\)/);
 });
+
+test("inspection RPCs are service-only with fixed search paths and local activation", () => {
+  const sql = readFileSync("supabase/migrations/0003_inspection_rpc.sql", "utf8");
+  assert.match(sql, /^begin;[\s\S]*commit;\s*$/);
+  const grants = sql.match(
+    /grant execute on function public\.create_draft[^;]+to service_role;/,
+  )?.[0];
+  const revoke = sql.match(
+    /revoke all on function public\.create_draft[^;]+from public,anon,authenticated;/,
+  )?.[0];
+  const names = [...sql.matchAll(/create function public\.(\w+)\(/g)].map((m) => m[1]);
+  assert.equal(names.length, 6);
+  for (const name of names) {
+    assert.ok(grants?.includes("public." + name + "(uuid,uuid,jsonb)"));
+    assert.ok(revoke?.includes("public." + name + "(uuid,uuid,jsonb)"));
+  }
+  assert.equal(sql.match(/security definer set search_path=''/g)?.length, 7);
+  assert.doesNotMatch(
+    sql,
+    /grant (insert|update|delete)|for (insert|update|delete) to authenticated/i,
+  );
+  assert.match(sql, /where id=p_id and supervisor_id=p_actor for update/);
+  for (const fn of [
+    "inspection-draft",
+    "submit-inspection",
+    "defect-update",
+    "correction",
+    "template-publish",
+  ]) {
+    assert.ok(config.includes("[functions." + fn + "]\nverify_jwt = true"));
+  }
+});
+test("inactive migration seed exactly matches all 27 unsuggested road items", () => {
+  const source = JSON.parse(readFileSync("docs/demo-road-v1.json", "utf8")) as {
+    roadChecklist: { items: { code: string; section: string; labelEn: string }[] };
+  };
+  const seed = readFileSync("supabase/migrations/0004_seed_templates.sql", "utf8");
+  const rows = [...seed.matchAll(/\(tid,'([^']+)','([^']+)','([^']+)',null,(\d+)\)/g)].map((m) =>
+    m.slice(1),
+  );
+  assert.deepEqual(
+    rows,
+    source.roadChecklist.items.map((k, i) => [k.code, k.section, k.labelEn, String(i + 1)]),
+  );
+  assert.match(
+    seed,
+    /revoke all on function private.install_road_demo\(\) from public,anon,authenticated,service_role/,
+  );
+  assert.doesNotMatch(seed, /(?:perform|select) private.install_road_demo/);
+  for (const file of ["foundation", "authorization", "inspections"]) {
+    const suite = readFileSync("supabase/tests/database/" + file + ".test.sql", "utf8");
+    assert.equal(
+      Number(suite.match(/select plan\((\d+)\)/)?.[1]),
+      suite.match(/^select (?:ok|is|throws_ok)\(/gm)?.length,
+    );
+    assert.match(suite, /^begin;[\s\S]*rollback;\s*$/);
+  }
+});

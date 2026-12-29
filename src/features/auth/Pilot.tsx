@@ -1,6 +1,7 @@
+import { InspectionPage, InspectionHistory, Assigned } from "../inspections/Pages";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { LogOut, Users, Truck } from "lucide-react";
 import { Brand } from "../../components/Brand";
 import { DirectoryPanel } from "../administration/Directory";
@@ -103,7 +104,10 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
         ? "/supervisor"
         : "/executive/vehicles";
   const users = actor.role === "admin" && pathname === "/admin/users";
-  if (!users && pathname !== path) return <Navigate to={path} replace />;
+  const apiInspections = api.inspections(actor.role);
+  const supervisor = actor.role === "supervisor";
+  const base = supervisor ? "/supervisor" : actor.role === "admin" ? "/admin" : "/executive";
+  const history = base + (supervisor ? "/history" : "/inspections");
   return (
     <div className="pilot">
       <header>
@@ -119,19 +123,47 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
         </button>
       </header>
       <main>
-        {actor.role === "admin" && (
-          <nav aria-label="Administration">
-            <NavLink to={path}>
-              <Truck size={18} />
-              Fleet
-            </NavLink>
+        <nav aria-label="Workspace">
+          <NavLink end to={path}>
+            <Truck size={18} /> {supervisor ? "Today's fleet" : "Fleet"}
+          </NavLink>
+          {actor.role === "admin" && (
             <NavLink to="/admin/users">
-              <Users size={18} />
-              Users
+              <Users size={18} /> Users
             </NavLink>
-          </nav>
-        )}
-        <Records key={pathname + actor.version} api={api} actor={actor} users={users} />
+          )}
+          <NavLink to={history}>History</NavLink>
+        </nav>
+        <Routes>
+          <Route
+            path={path}
+            element={
+              supervisor ? (
+                <Assigned api={apiInspections} />
+              ) : (
+                <Records key={pathname + actor.version} api={api} actor={actor} users={false} />
+              )
+            }
+          />
+          {users && (
+            <Route
+              path="/admin/users"
+              element={<Records key={pathname + actor.version} api={api} actor={actor} users />}
+            />
+          )}
+          <Route path={history} element={<InspectionHistory api={apiInspections} />} />
+          {supervisor && (
+            <Route
+              path="/supervisor/inspections/new"
+              element={<Assigned api={apiInspections} select />}
+            />
+          )}
+          <Route
+            path={base + "/inspections/:id"}
+            element={<InspectionPage api={apiInspections} />}
+          />
+          <Route path="*" element={<Navigate to={path} replace />} />
+        </Routes>
       </main>
     </div>
   );

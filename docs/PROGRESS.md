@@ -139,3 +139,51 @@ T01–T35 and company sign-off remain open. No push of Phase 1 or deployment has
 Verify the local stack, browser and SDK using the [setup instructions](../README.md). Resolve any
 failures before signing off T01–T06. Phase 3 will add server drafts, the provisional road checklist,
 transactional submission and history. No production approvals, cloud changes or deployment.
+
+## Phase 3 · Daily inspections · 29 December 2026
+
+**Ready for local review. Live database and browser acceptance remain open.**
+
+### Changes
+
+- FR04–FR06 and FR08–FR12 now have assigned vehicle selection, a six-section road checklist,
+  versioned saves, progress, validation, review and confirmation, a receipt, filtered history, print
+  detail, defect events and additional-remark corrections. A network error keeps edits in memory.
+  The supervisor can retry against the same draft. The standalone preview resets on reload. The
+  production build remains locked.
+- Migration `0003_inspection_rpc.sql` adds immutable submission, child, event and publication
+  guards. It introduces six service-only RPCs for draft creation, saving, submission, defect review,
+  corrections and version publication. Submission locks the draft, checks eligibility, driver,
+  answers and evidence, and writes the reference, defects, audit and sync job together. A save
+  replay uses the actor, draft ID, expected version and request hash.
+- Migration `0004_seed_templates.sql` defines a private initializer with 27 demo-only items.
+  `npm run db:demo` is the explicit local opt-in. No SQL was applied here.
+- Edge routes include POST and PATCH on `inspection-draft`, plus POST on `submit-inspection`,
+  `defect-update`, `correction` and `template-publish`. The browser reads through scoped REST
+  queries. History shows 25 submissions per page. Detail shows up to the latest 100 corrections.
+  Uploads and the Google worker remain deferred.
+
+### Verification
+
+| Command or inspection                                                       | Observed result                                                                                                                              |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci --offline --no-audit --no-fund`                                     | Installed 145 packages with the existing fsevents script warning. No online audit.                                                           |
+| `npm run format`, `npm run check`                                           | Formatting, lint, strict TS, 39 Node tests and production build passed. Includes mock, server render and static migration tests.             |
+| `deno fmt supabase/functions`, `npm run check:edge`                         | Formatting, lint and type checks passed for all eight entry points.                                                                          |
+| `npm run build:demo`, extracted module `node --check`                       | Standalone HTML built. Module syntax passed. Checked workflow labels and absence of external script, Auth, database and Edge paths.          |
+| `npm run check:discovery`                                                   | Formatting, lint, type checking and 3 discovery tests passed.                                                                                |
+| TOML parse, `node --check scripts/activate-demo.mjs`                        | All eight JWT settings, disabled seed, public-only API schema and script syntax checked.                                                     |
+| `npm run db:check`, `npm run db:demo`, `npm run test:local` in offline mode | CLI absent from cache. Local status unavailable. Docker API denied socket access. No reset, type generation, activation or live role checks. |
+| `npm run sdk:local`                                                         | Registry DNS failure loading the pinned Auth SDK.                                                                                            |
+| `npm run dev`, `npm run test:e2e`                                           | Loopback listen denied with EPERM. Chrome closed before either browser scenario started. No viewport or interaction sign-off.                |
+
+### Remaining verification and next phase
+
+T07–T12 and T16–T19 have mock coverage, 56 new rollback-only database assertions and an expanded
+authenticated HTTP scenario including concurrent same-draft and competing-draft submissions.
+Execution of the 97 total SQL assertions and authenticated requests is outstanding. The earlier
+authorization gates also remain open. Follow the [local setup](../README.md) with Docker, registry
+access and a working browser before signing off live behavior.
+
+Phase 4 starts with mock evidence storage and a replay-safe Sheets worker. No owner grant, Google
+connection, upload, deployment or production approval was made in this checkpoint.

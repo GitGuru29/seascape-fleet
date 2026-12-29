@@ -28,7 +28,8 @@
     "functions:local": "npm run supabase -- functions serve --env-file supabase/functions/.env.example",
     "check:edge": "deno fmt --check supabase/functions && deno lint supabase/functions && deno check --no-config --node-modules-dir=manual --no-lock supabase/functions/*/index.ts",
     "admin:local": "bash scripts/bootstrap-local.sh",
-    "test:local": "node --test tests/integration/auth.test.mjs"
+    "test:local": "node --test tests/integration/auth.test.mjs",
+    "db:demo": "node scripts/activate-demo.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

@@ -1,7 +1,7 @@
 import type { Connect } from "./features/auth/provider";
 import { localConfig } from "./features/auth/provider";
 import { StrictMode } from "react";
-import { BrowserRouter, HashRouter } from "react-router-dom";
+import { createBrowserRouter, createHashRouter, RouterProvider } from "react-router-dom";
 import { createRoot } from "react-dom/client";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
@@ -9,17 +9,17 @@ import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import "./styles/main.css";
 import "./styles/management.css";
+import "./styles/inspections.css";
 import { AuthLayout } from "./layouts/AuthLayout";
 
 const root = createRoot(document.getElementById("root")!);
 if (import.meta.env.MODE === "demo") {
   const { DemoApp } = await import("./app/DemoApp");
-  const Router = location.protocol === "file:" ? HashRouter : BrowserRouter;
+  const makeRouter = location.protocol === "file:" ? createHashRouter : createBrowserRouter;
+  const router = makeRouter([{ path: "*", element: <DemoApp /> }]);
   root.render(
     <StrictMode>
-      <Router>
-        <DemoApp />
-      </Router>
+      <RouterProvider router={router} />
     </StrictMode>,
   );
 } else if (import.meta.env.DEV && import.meta.env.MODE === "pilot") {
@@ -33,9 +33,14 @@ if (import.meta.env.MODE === "demo") {
     const { Pilot } = await import("./features/auth/Pilot");
     root.render(
       <StrictMode>
-        <BrowserRouter>
-          <Pilot auth={connect(config.url, config.key)} config={config} />
-        </BrowserRouter>
+        <RouterProvider
+          router={createBrowserRouter([
+            {
+              path: "*",
+              element: <Pilot auth={connect(config.url, config.key)} config={config} />,
+            },
+          ])}
+        />
       </StrictMode>,
     );
   } else

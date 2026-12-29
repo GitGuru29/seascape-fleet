@@ -96,3 +96,102 @@ test(
     assert.deepEqual(external, []);
   },
 );
+
+test(
+  "mobile draft, review, receipt and executive follow-up use one record",
+  { timeout: 90000 },
+  async (t) => {
+    const browser = await puppeteer.launch({
+      headless: true,
+      executablePath,
+      pipe: true,
+      timeout: 15000,
+      args: [
+        "--disable-background-networking",
+        "--disable-breakpad",
+        "--disable-crashpad-for-testing",
+      ],
+    });
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewport({ width: 320, height: 760 });
+    await page.goto(pathToFileURL("dist-demo/preview.html").href + "#/supervisor");
+    const click = async (selector) => {
+      await page.waitForSelector(selector, { visible: true });
+      await page.click(selector);
+    };
+    const fits = async () =>
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const open = async () => {
+      await click(".vehicle-grid .vehicle:nth-child(2)");
+      await click("dialog[open] a.primary");
+    };
+    await open();
+    await click(".inspection .paper button.primary");
+    await page.waitForSelector("#driver option:nth-child(2)");
+    await fits();
+    assert.equal(await page.$$eval(".question input:checked", (xs) => xs.length), 0);
+    await page.select("#driver", await page.$eval("#driver option:nth-child(2)", (n) => n.value));
+    await page.type("#odometer", "0");
+    await click('.question input[value="defect"]');
+    await click(".action-bar .secondary");
+    await page.waitForSelector(".problem");
+    await page.type(".question textarea", "Synthetic dent");
+    await click(".action-bar .secondary");
+    await page.waitForFunction(() =>
+      document.querySelector(".action-bar output")?.textContent.includes("Saved in demo"),
+    );
+    await click(".inspection>a.minor");
+    await open();
+    await page.waitForSelector(".question textarea");
+    assert.equal(await page.$eval(".question textarea", (el) => el.value), "Synthetic dent");
+    for (let n = 0; n < 6; n++) {
+      await page.waitForSelector("#section-" + n + '[aria-expanded="true"]');
+      await page.$$eval('.question input[value="ok"]', (buttons) =>
+        buttons.forEach((button) => {
+          if (!button.closest("fieldset").querySelector("input:checked")) button.click();
+        }),
+      );
+      await fits();
+      await click(".action-bar .primary");
+    }
+    await page.waitForSelector("#attestation");
+    assert.ok(await page.$eval(".action-bar .primary", (node) => node.disabled));
+    await click("#attestation");
+    await click(".action-bar .primary");
+    await page.waitForSelector(".receipt strong");
+    const reference = await page.$eval(".receipt strong", (n) => n.textContent);
+    assert.match(reference, /^DEMO-INS-/);
+    await fits();
+    await click(".receipt button");
+    await page.waitForSelector(".record");
+    assert.equal(await page.$(".record .append"), null);
+    await page.select('select[aria-label="Preview workspace"]', "executive");
+    await page.waitForSelector(".vehicle-grid .vehicle");
+    await click('[aria-label="Open menu"]');
+    await click('dialog[open] a[href="#/executive/inspections"]');
+    await page.waitForSelector(".history a");
+    await page.$$eval(
+      ".history a",
+      (links, reference) => links.find((x) => x.textContent.includes(reference)).click(),
+      reference,
+    );
+    await page.waitForSelector(".record .append");
+    assert.equal(await page.$eval(".record h1", (n) => n.textContent), reference);
+    await page.type(".append textarea", "Check panel");
+    await click(".append button");
+    await page.waitForFunction(() =>
+      document.querySelector(".event")?.textContent.includes("Check panel"),
+    );
+    await page.type('.append input[name="reason"]', "Clarification");
+    await page.type(".paper:last-child .append textarea", "Added detail");
+    await click(".paper:last-child .append button");
+    await page.waitForFunction(() =>
+      document.querySelector(".record")?.textContent.includes("Added detail"),
+    );
+    await fits();
+    assert.deepEqual(errors, []);
+  },
+);

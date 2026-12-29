@@ -1,3 +1,4 @@
+import { type InspectionRoute, inspectionRoutes, save } from "./inspections.ts";
 import { accounts, type AccountWrite, fleet, password } from "./contracts.ts";
 
 export interface Config {
@@ -6,7 +7,11 @@ export interface Config {
   service: string;
   origins: string[];
 }
-export type Operation = "admin-users" | "fleet-mutate" | "change-password";
+export type Operation =
+  | InspectionRoute
+  | "admin-users"
+  | "fleet-mutate"
+  | "change-password";
 type RequestFn = (url: string, init: RequestInit) => Promise<Response>;
 type Json = Record<string, unknown>;
 class Problem extends Error {
@@ -56,12 +61,12 @@ const isUuid = (s: unknown): s is string =>
   typeof s === "string" &&
   /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(s);
 
-async function readBody(request: Request) {
+async function readBody(request: Request, max: number) {
   if (
     request.headers.get("content-type")?.split(";")[0]?.trim() !==
       "application/json" || !request.body
   ) throw invalid();
-  const max = 16384;
+
   if (Number(request.headers.get("content-length")) > max) throw invalid();
   const reader = request.body.getReader();
   const text = new TextDecoder();
@@ -128,6 +133,37 @@ function transport(config: Config, send: RequestFn) {
         429,
         "RATE_LIMIT",
         "Too many requests. Wait a minute and try again.",
+      );
+    }
+    if (result?.code === "P0408") {
+      throw new Problem(
+        409,
+        "ALREADY_INSPECTED",
+        "An inspection was already submitted for this vehicle today.",
+      );
+    }
+    if (result?.code === "P0410") {
+      throw new Problem(
+        409,
+        "EXPIRED_DRAFT",
+        "The inspection date has passed. Start a new inspection for today.",
+      );
+    }
+    if (result?.code === "P0423") {
+      throw new Problem(
+        422,
+        "EVIDENCE_INCOMPLETE",
+        "Complete required evidence before submitting.",
+      );
+    }
+    if (
+      result?.code === "40001" &&
+      (path.endsWith("/save_draft") || path.endsWith("/finalize_inspection"))
+    ) {
+      throw new Problem(
+        409,
+        "DRAFT_CONFLICT",
+        "This draft changed. Reload the saved draft to continue.",
       );
     }
     if (result?.code === "40001") throw conflict();
@@ -308,7 +344,9 @@ export function handler(
       "Cache-Control": "private, no-store",
       "Vary": "Origin",
       "X-Content-Type-Options": "nosniff",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Methods": operation === "inspection-draft"
+        ? "POST, PATCH, OPTIONS"
+        : "POST, OPTIONS",
       "Access-Control-Allow-Headers":
         "authorization, apikey, content-type, x-client-info",
     });
@@ -322,7 +360,9 @@ export function handler(
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers });
       }
-      if (request.method !== "POST") {
+      const patch = operation === "inspection-draft" &&
+        request.method === "PATCH";
+      if (request.method !== "POST" && !patch) {
         throw new Problem(405, "METHOD", "Use POST.");
       }
       if (!config.anon || !config.service || !config.url) throw unavailable();
@@ -334,7 +374,28 @@ export function handler(
       const user = await api.user(token);
       if (!isUuid(user.id)) throw unauthorized();
       const actor = { p_actor: user.id, p_session: verifiedSession(token) };
-      const input = await readBody(request);
+      const input = await readBody(
+        request,
+        patch
+          ? 900000
+          : operation === "template-publish"
+          ? 256000
+          : operation === "correction"
+          ? 32000
+          : 16384,
+      );
+      if (operation in inspectionRoutes) {
+        const route = patch
+          ? { schema: save, rpc: "save_draft" }
+          : inspectionRoutes[operation as InspectionRoute];
+        const parsed = route.schema.safeParse(input);
+        if (!parsed.success) throw invalid();
+        // These RPCs lock and authorize the verified session before writing.
+        return reply(
+          200,
+          await api.rpc(route.rpc, { ...actor, p_body: parsed.data }),
+        );
+      }
       const ctx = await api.rpc("staff_context", {
         ...actor,
         p_operation: operation,

@@ -1,4 +1,7 @@
-import { Link, Route, Routes, useNavigate } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { sampleInspections, sampleStore } from "../features/inspections/demo";
+import { Assigned, InspectionHistory, InspectionPage } from "../features/inspections/Pages";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Credentials } from "../features/auth/Credentials";
 import { WorkspaceLayout } from "../layouts/WorkspaceLayout";
 import { Fleet } from "../features/fleet/Fleet";
@@ -6,7 +9,7 @@ import { Checklist } from "../features/templates/Checklist";
 
 import { useState } from "react";
 import { DirectoryPanel } from "../features/administration/Directory";
-import { sampleDirectory, changeDemo, supervisorFleet } from "../features/administration/demo";
+import { sampleDirectory, changeDemo } from "../features/administration/demo";
 import {
   pageSize,
   type Directory,
@@ -88,47 +91,88 @@ function Manage({
 
 export function DemoApp() {
   const [data, save] = useState(sampleDirectory);
-  const assigned = supervisorFleet(data);
+  const [store] = useState(() => sampleStore(data));
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }),
+  );
+  const { pathname } = useLocation();
+  const role = pathname.startsWith("/executive")
+    ? "senior"
+    : pathname.startsWith("/admin")
+      ? "admin"
+      : "supervisor";
+  const { api, assigned, history } = sampleInspections(data, store, role);
+  const submitted = history({ date: "", vehicle: "", page: 0 }).map((r) => ({
+    ...(assigned.find((v) => v.vehicleId === r.vehicleId) ?? {
+      kind: "box" as const,
+      paint: "#0369a1",
+      name: "Road vehicle",
+    }),
+    id: r.registration,
+    site: r.site,
+    status: "Submitted" as const,
+    answered: r.template.items.length,
+    inspectionId: r.id,
+  }));
   return (
-    <Routes>
-      <Route path="/login" element={<SignInWalkthrough />} />
-      <Route element={<WorkspaceLayout workspace="supervisor" />}>
-        <Route index element={<Fleet key="today" view="today" assigned={assigned} />} />
+    <QueryClientProvider client={client}>
+      <Routes>
+        <Route path="/login" element={<SignInWalkthrough />} />
+        <Route element={<WorkspaceLayout workspace="supervisor" />}>
+          <Route index element={<Fleet key="today" view="today" assigned={assigned} />} />
+          <Route
+            path="/supervisor"
+            element={<Fleet key="today" view="today" assigned={assigned} />}
+          />
+          <Route
+            path="/supervisor/history"
+            element={<InspectionHistory api={api} sample={history} />}
+          />
+          <Route path="/supervisor/inspections/new" element={<Assigned api={api} select />} />
+          <Route path="/supervisor/inspections/:id" element={<InspectionPage api={api} />} />
+          <Route path="/supervisor/checklist" element={<Checklist />} />
+        </Route>
+        <Route element={<WorkspaceLayout workspace="executive" />}>
+          <Route
+            path="/executive"
+            element={<Fleet key="overview" view="overview" assigned={submitted} />}
+          />
+          <Route
+            path="/executive/inspections"
+            element={<InspectionHistory api={api} sample={history} />}
+          />
+          <Route path="/executive/inspections/:id" element={<InspectionPage api={api} />} />
+          <Route
+            path="/executive/vehicles"
+            element={<Manage key="exec" data={data} save={save} account="senior" />}
+          />
+        </Route>
+        <Route element={<WorkspaceLayout workspace="admin" />}>
+          <Route
+            path="/admin/fleet"
+            element={<Manage key="admin" data={data} save={save} account="admin" />}
+          />
+          <Route
+            path="/admin/users"
+            element={<Manage key="accounts" data={data} save={save} account="admin" users />}
+          />
+          <Route
+            path="/admin/inspections"
+            element={<InspectionHistory api={api} sample={history} />}
+          />
+          <Route path="/admin/inspections/:id" element={<InspectionPage api={api} />} />
+          <Route path="/admin/templates" element={<Checklist />} />
+        </Route>
         <Route
-          path="/supervisor"
-          element={<Fleet key="today" view="today" assigned={assigned} />}
+          path="*"
+          element={
+            <main className="empty">
+              <h1>Page unavailable</h1>
+              <Link to="/supervisor">Back to today's fleet</Link>
+            </main>
+          }
         />
-        <Route path="/supervisor/history" element={<Fleet key="history" view="history" />} />
-        <Route path="/supervisor/checklist" element={<Checklist />} />
-      </Route>
-      <Route element={<WorkspaceLayout workspace="executive" />}>
-        <Route path="/executive" element={<Fleet key="overview" view="overview" />} />
-        <Route path="/executive/inspections" element={<Fleet key="records" view="records" />} />
-        <Route
-          path="/executive/vehicles"
-          element={<Manage key="exec" data={data} save={save} account="senior" />}
-        />
-      </Route>
-      <Route element={<WorkspaceLayout workspace="admin" />}>
-        <Route
-          path="/admin/fleet"
-          element={<Manage key="admin" data={data} save={save} account="admin" />}
-        />
-        <Route
-          path="/admin/users"
-          element={<Manage key="accounts" data={data} save={save} account="admin" users />}
-        />
-        <Route path="/admin/templates" element={<Checklist />} />
-      </Route>
-      <Route
-        path="*"
-        element={
-          <main className="empty">
-            <h1>Page unavailable</h1>
-            <Link to="/supervisor">Back to today's fleet</Link>
-          </main>
-        }
-      />
-    </Routes>
+      </Routes>
+    </QueryClientProvider>
   );
 }

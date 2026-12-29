@@ -1,3 +1,5 @@
+import { remoteInspections } from "../inspections/remote";
+import { InspectionError } from "../inspections/model";
 import { z } from "zod";
 import type { Provider } from "./provider";
 import {
@@ -25,7 +27,7 @@ export function apiFor(
   userId: string,
   expire: () => void,
 ) {
-  async function request(path: string, body?: unknown) {
+  async function request(path: string, body?: unknown, method = "POST") {
     const session = await auth.session();
     if (!session || session.userId !== userId) {
       expire();
@@ -40,9 +42,12 @@ export function apiFor(
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(25000),
-      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+      ...(body ? { method, body: JSON.stringify(body) } : {}),
     }).catch(() => {
-      throw new Error("Connection interrupted. Refresh to check whether the change was saved.");
+      throw new InspectionError(
+        "INTERRUPTED",
+        "Connection interrupted. Check whether your changes were saved before retrying.",
+      );
     });
     if (res.status === 401) {
       expire();
@@ -50,7 +55,8 @@ export function apiFor(
     }
     const result = await res.json().catch(() => null);
     if (!res.ok)
-      throw new Error(
+      throw new InspectionError(
+        typeof result?.error?.code === "string" ? result.error.code : "UNAVAILABLE",
         body && typeof result?.error?.message === "string"
           ? result.error.message
           : "Access unavailable. Refresh or sign in again.",
@@ -126,6 +132,7 @@ export function apiFor(
     return result.temporaryPassword ? { temporaryPassword: result.temporaryPassword } : {};
   };
   return {
+    inspections: (role: Profile["role"]) => remoteInspections(request, role),
     getProfile,
     read,
     write,

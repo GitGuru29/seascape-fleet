@@ -31,7 +31,7 @@ test("the preview routes render their own workspace with explicit demo labeling"
     const html = render(path);
     assert.ok(html.includes(title + "</h1>"), path);
     assert.match(html, /Local demo/);
-    assert.doesNotMatch(html, /type="password"|<form\b/);
+    assert.doesNotMatch(html, /type="password"/);
   }
 });
 
@@ -99,4 +99,40 @@ test("real sign-in and first-password screens have labeled fields without previe
   assert.doesNotMatch(login, /Preview workspace|sign up|register|DEMO-/i);
   assert.match(change, /Temporary password/);
   assert.equal(change.match(/type="password"/g)?.length, 3);
+});
+
+test("inspection form renders blank radio groups, section navigation and driver fields", async () => {
+  const { createMemoryRouter, RouterProvider } = await import("react-router-dom");
+  const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+  const { sampleDirectory } = await import("../../src/features/administration/demo.ts");
+  const { sampleInspections, sampleStore } = await import("../../src/features/inspections/demo.ts");
+  const data = sampleDirectory();
+  const { api } = sampleInspections(data, sampleStore(data), "supervisor");
+  const row = (await api.today(0)).find((r) => !r.inspectionId);
+  const record = await api.detail(await api.create(row.id, crypto.randomUUID()));
+  await build({
+    build: { ssr: "src/features/inspections/Editor.tsx", outDir: "test-results/editor" },
+    logLevel: "error",
+  });
+  const { Editor } = await import("../../test-results/editor/Editor.js");
+  const router = createMemoryRouter([
+    { path: "/", element: createElement(Editor, { api, record, reload: () => {} }) },
+  ]);
+  const client = new QueryClient();
+  try {
+    const html = renderToStaticMarkup(
+      createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
+    );
+    assert.match(html, /0 of 27 answered/);
+    assert.equal(html.match(/type="radio"/g)?.length, 12);
+    assert.doesNotMatch(html, / checked=|type="file"/);
+    assert.equal(html.match(/class="section-name"/g)?.length, 6);
+    assert.match(html, /Save draft/);
+    assert.match(html, /Next section/);
+    assert.match(html, /id="driver"/);
+    assert.match(html, /id="odometer"/);
+  } finally {
+    router.dispose();
+    client.clear();
+  }
 });

@@ -104,3 +104,25 @@ These rules are local test assumptions. The company has yet to approve A01–A18
   Registry access was unavailable in the development sandbox. The regular frontend checks use the
   provider interface and mocks. Validate the SDK, live Auth and database-generated types before
   treating this as an operational login.
+
+## 29 December 2026 · Phase 3 engineering decisions
+
+All company decisions remain pending. The changes below are limited to local testing.
+
+- A02, A03 and A09 use one daily submission per vehicle on the database's Colombo date. Separate
+  draft IDs may coexist. The first successful submission occupies the slot. An expired draft or
+  revoked assignment cannot be saved or finalized. Submitted history keeps its original site.
+- A04–A07 use a required driver at submission, optional whole kilometres, a supervisor confirmation,
+  all 27 road answers and a nonempty remark for each defect. Blank drafts have no selected answers.
+  No signature, checker approval or vehicle fitness judgment is implied. Photos are deferred. An
+  incomplete reservation or mandatory photo rule blocks submission.
+- Migration 0004 defines an operator-only initializer. The local setup command or an isolated
+  rollback test explicitly invokes it. Database reset alone leaves the provisional form inactive.
+  Template publication is limited to subsequent demo road versions. A draft retains its original
+  version. Equipment remains disabled and unverified translations stay blank.
+- A08 follows Open → Under review → Resolved → Closed with a note at each step. A17 follows the
+  narrower discovery decision. Only a senior executive may append a correction, restricted to
+  additional remarks with a reason. No changes to items, backdating, voiding or replacement.
+- The standalone preview uses temporary synthetic records, including two saved draft examples and
+  two submitted examples. References in that preview expire on reload. Only the separate database
+  path is designed to persist records and enqueue sync. No Google calls are made.

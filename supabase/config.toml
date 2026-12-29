@@ -50,3 +50,23 @@ import_map = "./functions/deno.json"
 [functions.change-password]
 verify_jwt = true
 import_map = "./functions/deno.json"
+
+[functions.inspection-draft]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.submit-inspection]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.defect-update]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.correction]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.template-publish]
+verify_jwt = true
+import_map = "./functions/deno.json"

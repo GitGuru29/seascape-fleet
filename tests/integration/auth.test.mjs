@@ -1,3 +1,4 @@
+import { checkInspections } from "./inspections.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
@@ -5,7 +6,7 @@ import { localStack } from "../../scripts/local-fixture.mjs";
 
 // A clean local reset is required. No service role is used for a permission assertion.
 test(
-  "T01–T06 local Auth, Edge, scoped REST and credential lifecycle",
+  "Local Auth, scoped REST, inspection races and credential lifecycle",
   { timeout: 120000 },
   async () => {
     const { request, firstAdmin } = localStack();
@@ -134,6 +135,27 @@ test(
         })
       ).status,
       403,
+    );
+    const assignment = await checkInspections({
+      request,
+      create,
+      vehicleA,
+      vehicleB,
+      siteA,
+      validFrom,
+      sup,
+      junior,
+      senior,
+      run,
+    });
+    await success(
+      await edge("fleet-mutate", admin, {
+        entity: "assignments",
+        action: "cancel",
+        id: assignment.id,
+        version: assignment.version,
+        idempotencyKey: id(),
+      }),
     );
     const manage = async (action) => {
       const [p] = await read("profiles?select=version&id=eq." + sup.userId, admin);

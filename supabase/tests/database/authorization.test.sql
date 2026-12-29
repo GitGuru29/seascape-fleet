@@ -23,7 +23,10 @@ insert into public.vehicles(id,registration,category,site_id) values
 insert into public.assignments(vehicle_id,supervisor_id,valid_from)
   select pg_temp.uid(20+n),pg_temp.uid(n),private.colombo_today() from generate_series(1,2) n;
 insert into public.checklist_templates(id,code,version,category,title,published_at,demo_only)
-  values(pg_temp.uid(30),'fixture',1,'road','Test',now(),true);
+  values(pg_temp.uid(30),'fixture',1,'road','Test',null,true);
+insert into public.checklist_items(template_id,item_code,section,label_en,sort_order)
+  values(pg_temp.uid(30),'fixture','Fixture','Test',1);
+update public.checklist_templates set published_at=now() where id=pg_temp.uid(30);
 insert into public.inspections(id,vehicle_id,site_id,supervisor_id,template_id,inspection_date,
     vehicle_registration_snapshot,site_name_snapshot,supervisor_name_snapshot,
     state,attested,reference,submitted_at)

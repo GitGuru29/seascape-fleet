@@ -7,6 +7,8 @@ export type Vehicle = {
   name: string;
   paint: string;
   site?: string;
+  vehicleId?: string;
+  inspectionId?: string;
   answered: number;
   status: Status;
 };
