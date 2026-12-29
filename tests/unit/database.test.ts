@@ -112,6 +112,7 @@ test("inactive migration seed exactly matches all 27 unsuggested road items", ()
     "sync",
     "reporting",
     "fleet_assets",
+    "dual_login",
   ]) {
     const suite = readFileSync("supabase/tests/database/" + file + ".test.sql", "utf8");
     assert.equal(
@@ -154,7 +155,8 @@ test("Phase 4 provider tables are private and only the internal worker has indep
   for (const name of ["evidence-content", "upload-evidence"])
     assert.ok(config.includes("[functions." + name + "]\nverify_jwt = true"));
   assert.ok(config.includes("[functions.sync-worker]\nverify_jwt = false"));
-  assert.equal(config.match(/verify_jwt = false/g)?.length, 1);
+  assert.ok(config.includes("[functions.sign-in]\nverify_jwt = false"));
+  assert.equal(config.match(/verify_jwt = false/g)?.length, 2);
 });
 
 test("Phase 5 reporting, audit and health RPCs are service-only with immutable past schedules", () => {
@@ -197,7 +199,7 @@ test("Phase 5 reporting, audit and health RPCs are service-only with immutable p
   ]) {
     assert.ok(config.includes("[functions." + name + "]\nverify_jwt = true"), name);
   }
-  assert.equal(config.match(/verify_jwt = false/g)?.length, 1);
+  assert.equal(config.match(/verify_jwt = false/g)?.length, 2);
 });
 
 test("migration 0007 locks fleet writes strictly to admin and adds industrial asset columns", () => {
@@ -215,4 +217,20 @@ test("migration 0007 locks fleet writes strictly to admin and adds industrial as
     /revoke all on function public\.staff_context[\s\S]+?from public, anon, authenticated;/,
   );
   assert.match(sql, /grant execute on function public\.staff_context[\s\S]+?to service_role;/);
+});
+
+test("migration 0008 adds employee_code, pre-auth rate limiting and service-only resolver", () => {
+  const sql = readFileSync("supabase/migrations/0008_dual_login_and_session.sql", "utf8");
+  assert.match(sql, /^begin;[\s\S]*commit;\s*$/);
+  assert.match(sql, /add column employee_code text/);
+  assert.match(sql, /grant select\(employee_code\) on public\.profiles to authenticated;/);
+  assert.match(sql, /create table private\.login_limits/);
+  assert.match(sql, /alter table private\.login_limits enable row level security;/);
+  assert.match(
+    sql,
+    /revoke all on private\.login_limits from public, anon, authenticated, service_role;/,
+  );
+  assert.match(sql, /create function public\.resolve_employee_login\(/);
+  assert.match(sql, /revoke all on function public\.resolve_employee_login\(text, text\)/);
+  assert.match(sql, /grant execute on function public\.resolve_employee_login\(text, text\)/);
 });

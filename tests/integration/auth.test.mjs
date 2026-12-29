@@ -79,12 +79,14 @@ test(
       registration: "TEST-B-" + run,
       siteId: siteB.id,
     });
-    const account = async (role, scope = []) => {
-      const address = email(role);
+    const account = async (role, scope = [], extra = {}) => {
+      const hasEmail = !("email" in extra);
+      const address = hasEmail ? email(role) : extra.email;
       const requestBody = {
         idempotencyKey: id(),
         action: "create",
-        email: address,
+        ...(address !== undefined ? { email: address } : {}),
+        ...(extra.employeeCode ? { employeeCode: extra.employeeCode } : {}),
         displayName: "Test " + role,
         role,
         scope,
@@ -93,9 +95,40 @@ test(
       const replay = await edge("admin-users", admin, requestBody);
       assert.equal(replay.status, 409);
       assert.ok(!replay.data?.temporaryPassword);
-      return { userId: created.id, token: await change(address, created.temporaryPassword) };
+      if (address) {
+        return { userId: created.id, token: await change(address, created.temporaryPassword) };
+      }
+      const codeLogin = await request("/functions/v1/sign-in", {
+        body: { employeeCode: extra.employeeCode, password: created.temporaryPassword },
+      });
+      assert.equal(codeLogin.status, 200, "employee ID sign-in");
+      const newPassword = secret();
+      await success(
+        await edge("change-password", codeLogin.data.accessToken, {
+          temporaryPassword: created.temporaryPassword,
+          newPassword,
+        }),
+      );
+      const renewed = await request("/functions/v1/sign-in", {
+        body: { employeeCode: extra.employeeCode, password: newPassword },
+      });
+      assert.equal(renewed.status, 200, "employee ID sign-in after password change");
+      assert.equal(renewed.data.userId, created.id);
+      assert.equal("email" in renewed.data, false);
+      return { userId: created.id, token: renewed.data.accessToken, password: newPassword };
     };
-    const sup = await account("supervisor");
+    const supCode = "SUP-" + run.toUpperCase();
+    const sup = await account("supervisor", [], { employeeCode: supCode });
+    const dualSupLogin = await request("/functions/v1/sign-in", {
+      body: { employeeCode: "BAD-CODE-" + run, password: "wrong-password" },
+    });
+    assert.equal(dualSupLogin.status, 401);
+    assert.equal(dualSupLogin.data?.error?.code, "INVALID_CREDENTIALS");
+    const codeOnlySup = await account("supervisor", [], {
+      email: null,
+      employeeCode: "CODE-" + run.toUpperCase(),
+    });
+    assert.ok(codeOnlySup.token);
     const junior = await account("junior", [siteA.id]);
     const senior = await account("senior");
     const validFrom = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Colombo" }).format(
@@ -196,7 +229,15 @@ test(
     assert.equal((await read("vehicles?select=id", sup.token)).length, 0);
     const renewed = await change(email("supervisor"), reset.temporaryPassword);
     assert.equal((await read("vehicles?select=id", renewed)).length, 1);
+    // Verify dual login via Employee ID works for the same email-backed account.
+    const [supProfile] = await read("profiles?select=employee_code&id=eq." + sup.userId, renewed);
+    assert.equal(supProfile.employee_code, supCode);
     await manage("disable");
     assert.equal((await read("vehicles?select=id", renewed)).length, 0);
+    const disabledCodeLogin = await request("/functions/v1/sign-in", {
+      body: { employeeCode: "CODE-" + run.toUpperCase(), password: codeOnlySup.password },
+    });
+    assert.equal(disabledCodeLogin.status, 200);
+    assert.equal((await read("vehicles?select=id", codeOnlySup.token)).length, 0);
   },
 );

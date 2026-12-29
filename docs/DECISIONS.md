@@ -260,3 +260,39 @@ numbers, serial numbers and client documents remain strictly outside Git.
 - **Outside-Git bulk importer**. `scripts/fleet/import-assets.mjs` validates RFC 4180 CSVs, rejects
   files inside the Git repository, flags pending plates and duplicates, defaults to dry-run and
   applies idempotently through the audited `fleet-mutate` Edge Function.
+
+## 29 December 2026 · Owner decision: Session persistence and dual Email / Employee ID login
+
+Approved by project owner (reference: conversation request `2026-12-29`).
+
+- **Persist sessions across refresh**. `scripts/local-auth.ts` enables `persistSession: true` with
+  storage key `seascape.fleet.auth` (keeping `src/` free of direct browser storage APIs for T30).
+  `Pilot.tsx` restores an active session on mount before redirecting so refreshing on any deep route
+  keeps the user signed in on that page.
+- **Dual Email and Employee ID sign-in (`0008_dual_login_and_session.sql`)**. Added nullable,
+  normalized, unique `public.profiles.employee_code` (with explicit column-level `select` grant to
+  `authenticated`), `private.login_limits` pre-auth rate limiting (30/min per IP hash, 8/min per
+  code), and service-only `public.resolve_employee_login`. Accounts may have an email, an Employee
+  ID, or both; email-less accounts receive a non-routable `@auth.seascape.invalid` Auth identity
+  managed strictly server-side, and `admin_change_scope` prevents clearing `employee_code` on them.
+- **`sign-in` Edge Function**. Unauthenticated gateway (`verify_jwt = false`, total 2 with
+  `sync-worker`) performing CORS origin checks, strict schema validation, IP/code rate limiting, and
+  uniform `401 INVALID_CREDENTIALS` responses without leaking emails.
+
+## 29 December 2026 · Owner decision: Session persistence and dual Email / Employee ID login
+
+Approved by project owner (reference: conversation request `2026-12-29`).
+
+- **Persist sessions across refresh**. `scripts/local-auth.ts` enables `persistSession: true` with
+  storage key `seascape.fleet.auth` (keeping `src/` free of direct browser storage APIs for T30).
+  `Pilot.tsx` restores an active session on mount before redirecting so refreshing on any deep
+  route keeps the user signed in on that page.
+- **Dual Email and Employee ID sign-in (`0008_dual_login_and_session.sql`)**. Added nullable,
+  normalized, unique `public.profiles.employee_code` (with explicit column-level `select` grant to
+  `authenticated`), `private.login_limits` pre-auth rate limiting (30/min per IP hash, 8/min per
+  code), and service-only `public.resolve_employee_login`. Accounts may have an email, an Employee
+  ID, or both; email-less accounts receive a non-routable `@auth.seascape.invalid` Auth identity
+  managed strictly server-side, and `admin_change_scope` prevents clearing `employee_code` on them.
+- **`sign-in` Edge Function**. Unauthenticated gateway (`verify_jwt = false`, total 2 with
+  `sync-worker`) performing CORS origin checks, strict schema validation, IP/code rate limiting,
+  and uniform `401 INVALID_CREDENTIALS` responses without leaking emails.

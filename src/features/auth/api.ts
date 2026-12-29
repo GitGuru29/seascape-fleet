@@ -15,7 +15,8 @@ import {
   type Write,
 } from "../administration/records";
 const fields = {
-  profiles: "id,version,display_name,role,active,must_change_password,site_memberships(site_id)",
+  profiles:
+    "id,version,display_name,employee_code,role,active,must_change_password,site_memberships(site_id)",
   sites: "id,version,name,active,active_from,active_until",
   vehicles:
     "id,version,site_id,registration,fleet_code,serial_no,year_of_manufacture,asset_type,identifier_status,category,active,active_from,active_until",
@@ -82,7 +83,7 @@ export function apiFor(
       .array()
       .parse(
         await request(
-          "/rest/v1/profiles?select=id,display_name,role,active,must_change_password,version&id=eq." +
+          "/rest/v1/profiles?select=id,display_name,employee_code,role,active,must_change_password,version&id=eq." +
             userId +
             "&limit=1",
         ),

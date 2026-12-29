@@ -102,11 +102,39 @@ test("real sign-in and first-password screens have labeled fields without previe
   const change = renderToStaticMarkup(
     createElement(Credentials, { submit: async () => {}, change: true }),
   );
-  assert.match(login, /type="email"/);
+  assert.match(login, /Email or Employee ID/);
+  assert.match(login, /type="text"/);
+  assert.match(login, /autoComplete="username"/);
   assert.match(login, /type="password"/);
   assert.doesNotMatch(login, /Preview workspace|sign up|register|DEMO-/i);
   assert.match(change, /Temporary password/);
   assert.equal(change.match(/type="password"/g)?.length, 3);
+});
+
+test("Pilot starts in restoring state on deep routes instead of immediately redirecting to login", async () => {
+  await build({
+    build: { ssr: "src/features/auth/Pilot.tsx", outDir: "test-results/pilot-shell" },
+    logLevel: "error",
+  });
+  const { Pilot } = await import("../../test-results/pilot-shell/Pilot.js");
+  const auth = {
+    login: async () => ({ userId: "00000000-0000-4000-8000-000000000001", token: "tok" }),
+    session: async () => ({ userId: "00000000-0000-4000-8000-000000000001", token: "tok" }),
+    signOut: async () => {},
+    onExpiry: () => () => {},
+  };
+  const html = renderToStaticMarkup(
+    createElement(
+      StaticRouter,
+      { location: "/executive/reports" },
+      createElement(Pilot, {
+        auth,
+        config: { url: "http://127.0.0.1:54321", key: "sb_publishable_example" },
+      }),
+    ),
+  );
+  assert.match(html, /Restoring session…/);
+  assert.doesNotMatch(html, /Sign in/);
 });
 
 test("inspection form renders blank radio groups, section navigation and driver fields", async () => {

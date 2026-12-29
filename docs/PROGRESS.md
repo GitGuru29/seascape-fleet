@@ -1,4 +1,4 @@
-yep# Implementation progress
+# Implementation progress
 
 ## Phase 0 · Discovery · 29 December 2026
 
@@ -431,7 +431,7 @@ real plate numbers, serial numbers or client fleet files were added to Git.
 | Privacy scan on Git diff (zero real plates/serials/fleet codes) | Passed below.                                                                                         |
 | Remaining open gates                                            | Missing/duplicate fleet fields, site grouping, non-road checklists, user list, login UX, Google test. |
 
-### Next task
+## Next task
 
 Confirm with Seascape: missing plate for pending unit, duplicate row confirmation, site grouping for
 multi-type depots, clean blank checklists for trailers/forklifts/loaders, employee list and daily
@@ -439,47 +439,41 @@ schedule rules. Import the private fleet CSV outside Git with `npm run fleet:imp
 once confirmed, then complete remaining launch gates (Google sandbox, restore drill, UAT, production
 Auth SDK wiring) before authorizing Phase 7 deployment.
 
-## Fleet assets and Admin-only lock · 29 December 2026
+## Persistent sessions and dual Email / Employee ID sign-in · 29 December 2026
 
-**Implemented and verified live on local Supabase (`0001`–`0007`, 213/213 pgTAP assertions).** Zero
-real plate numbers, serial numbers or client fleet files were added to Git.
+**Implemented and verified live on local Supabase (`0001`–`0008`, 17 Edge Functions).**
 
 ### Changes
 
-- Forward migration `0007_fleet_assets_and_admin_lock.sql` adds `public.asset_type`, `fleet_code`,
-  `serial_no`, `year_of_manufacture`, `identifier_status`, nullable `registration` with partial
-  unique indexes, server-derived `category` (`road`, `trailer`, `equipment`) and
-  `vehicle_fleet_code_snapshot` on inspections and schedule snapshots.
-- Locked `staff_context('fleet-mutate')`, `fleet_mutate`, Edge `handler.ts` and `canManage()`
-  strictly to `admin`. Senior executives now see a read-only **Fleet directory** on
-  `/executive/vehicles` with zero write buttons.
-- Updated `contracts.ts`, `Directory.tsx`, `records.ts`, `demo.ts`, `auth/api.ts`,
-  `inspections/remote.ts`, `inspections/demo.ts` and `reporting/demo.ts` for all six asset types,
-  optional plates, serial numbers, fleet codes, years and server-enforced non-road draft blocking.
-- Added [scripts/fleet/import-assets.mjs](../scripts/fleet/import-assets.mjs) (`npm run fleet:import`)
-  with outside-Git path guard, RFC 4180 parsing, duplicate/year/identifier validation, dry-run
-  summary and replay-safe local apply via `fleet-mutate`.
-- Added `supabase/tests/database/fleet_assets.test.sql` (20 assertions) and
-  `tests/unit/fleet-import.test.mjs`, updated `authorization.test.sql`, `database.test.ts`,
-  `edge.test.ts`, `management.test.ts`, `render.test.mjs` and `tests/integration/auth.test.mjs`.
-  Regenerated `src/types/database.generated.ts` from live local Postgres 17.
+- Forward migration `0008_dual_login_and_session.sql` adds `public.profiles.employee_code`
+  (normalized uppercase check, partial unique index, explicit column `select` grant to
+  `authenticated`), `private.login_limits` (RLS enabled, all client/service roles revoked),
+  service-only `public.resolve_employee_login(text, text)` (30/min IP hash & 8/min code limits),
+  duplicate `employeeCode` check in `begin_provision`, and `employee_code` create/update + lockout
+  guard for `@auth.seascape.invalid` accounts in `admin_change_scope`.
+- Added `supabase/functions/sign-in/index.ts` (17 Edge Functions total; `verify_jwt = false` in
+  `supabase/config.toml`), updated `contracts.ts` (`employeeCode`, `externalEmail`,
+  `employeeSignIn`, dual-login `accounts`), and updated `handler.ts` for uniform
+  `401 INVALID_CREDENTIALS` Employee ID sign-in plus email-optional provisioning.
+- Updated `scripts/local-auth.ts` (`persistSession: true`, `storageKey: "seascape.fleet.auth"`, dual
+  login via GoTrue or `/functions/v1/sign-in` + `setSession`), `Pilot.tsx` (mount-time session
+  restoration preserving deep routes and clean revoked-session sign-out), `Credentials.tsx`
+  (`Email or Employee ID`, `type="text"`, `autoComplete="username"`), `DemoApp.tsx`, `api.ts`,
+  `records.ts`, `demo.ts`, `Directory.tsx` and `scripts/local-fixture.mjs`.
+- Added `supabase/tests/database/dual_login.test.sql` (17 assertions) and expanded
+  `database.test.ts`, `edge.test.ts`, `management.test.ts`, `render.test.mjs` and
+  `tests/integration/auth.test.mjs`.
 
 ### Verification
 
-| Command or inspection                                            | Observed result                                                                                       |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `npm run format`, `npm run check`, `check:edge`, `build:demo`    | Passed (0 warnings/errors, **75/75** Node tests, 16 Edge Functions, locked prod + demo builds).       |
-| `npm run db:reset`                                               | Clean reset applied migrations `0001`–`0007` on local Postgres 17.                                    |
-| `npm run db:test`                                                | Passed **213/213** pgTAP assertions across 6 suites (0.07s).                                          |
-| `npm run db:types` and `tsc --noEmit`                            | Regenerated `src/types/database.generated.ts`; typecheck passed below.                                |
-| `npm run test:local` and `npm run sync:local`                    | Passed live (6.47s), incl. senior `403` fleet block & forklift creation; sync `{ done: 3, dead: 0 }`. |
-| Privacy scan on Git diff (zero real plates/serials/fleet codes)  | Passed below.                                                                                         |
-| Remaining open gates                                             | Missing/duplicate fleet fields, site grouping, non-road checklists, user list, login UX, Google test. |
-
-### Next task
-
-Confirm with Seascape: missing plate for pending unit, duplicate row confirmation, site grouping for
-multi-type depots, clean blank checklists for trailers/forklifts/loaders, employee list and daily
-schedule rules. Import the private fleet CSV outside Git with `npm run fleet:import` (dry-run first)
-once confirmed, then complete remaining launch gates (Google sandbox, restore drill, UAT, production
-Auth SDK wiring) before authorizing Phase 7 deployment.
+| Command or inspection                                               | Observed result                                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run format` and `npm run check`                                | Passed (0 warnings/errors, **79/79** Node tests, `tsc --noEmit`, locked production build).        |
+| `npm run check:edge` and `npm run build:demo`                       | Passed (17 Edge Functions formatted, linted and type-checked; demo preview built).                |
+| `npm run sdk:local`                                                 | Passed (bundled 20 modules to `.local-sdk/auth.js`, 186.53 KB).                                   |
+| `npm run db:reset`                                                  | Clean reset applied migrations `0001`–`0008` on local Postgres 17.                                |
+| `npm run db:test`                                                   | Passed **230/230** pgTAP assertions across 7 suites (0.06s).                                      |
+| `npm run db:types` and `npm run typecheck`                          | Regenerated `src/types/database.generated.ts`; `tsc --noEmit` passed.                             |
+| `npm run db:demo`, `npm run test:local` and `npm run sync:local`    | Passed live (7.06s), incl. dual & ID-only sign-in + password change; sync `{ done: 3, dead: 0 }`. |
+| `npm run check:discovery`                                           | Passed (9 files formatted, lint/typecheck OK, **3/3** Deno discovery tests).                      |
+| `npm run test:e2e`, interactive `dev:pilot` browser refresh, Google | Not run here (headless Chrome sandbox issue; real Google sandbox and UAT still require sign-off). |

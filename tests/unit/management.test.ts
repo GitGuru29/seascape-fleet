@@ -183,4 +183,38 @@ test("demo accounts accept synthetic addresses only, enforce junior site members
     () => changeDemo(data, admin!, { ...account, scope: [crypto.randomUUID()] }),
     /active sites/,
   );
+
+  const codeOnly = changeDemo(data, admin!, {
+    idempotencyKey: crypto.randomUUID(),
+    action: "create",
+    displayName: "Code only supervisor",
+    email: null,
+    employeeCode: "DEMO-SUP-99",
+    role: "supervisor",
+    scope: [],
+  });
+  assert.equal(codeOnly.profiles.at(-1)?.employee_code, "DEMO-SUP-99");
+  assert.throws(
+    () =>
+      changeDemo(codeOnly, admin!, {
+        idempotencyKey: crypto.randomUUID(),
+        action: "create",
+        displayName: "Duplicate code",
+        email: "dup@example.invalid",
+        employeeCode: "DEMO-SUP-99",
+        role: "supervisor",
+        scope: [],
+      }),
+    /Employee ID is in use/,
+  );
+  const updated = changeDemo(codeOnly, admin!, {
+    idempotencyKey: crypto.randomUUID(),
+    action: "change-role",
+    userId: codeOnly.profiles.at(-1)!.id,
+    version: 1,
+    role: "supervisor",
+    scope: [],
+    employeeCode: "DEMO-SUP-98",
+  });
+  assert.equal(updated.profiles.at(-1)?.employee_code, "DEMO-SUP-98");
 });

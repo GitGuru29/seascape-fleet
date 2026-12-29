@@ -4,7 +4,7 @@ import { DefectsView } from "../reporting/Defects";
 import { ExecutiveOverview } from "../reporting/Executive";
 import { HealthView } from "../reporting/Health";
 import { ReportsView } from "../reporting/Reports";
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
@@ -130,6 +130,7 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
           <Brand />
         </Link>
         <span>
+          {actor.employee_code ? actor.employee_code + " · " : ""}
           {actor.display_name} · {roleNames[actor.role]}
         </span>
         <button onClick={() => leave()}>
@@ -263,7 +264,10 @@ export function Pilot({ auth, config }: { auth: Provider; config: { url: string;
     () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }),
   );
   const [account, setAccount] = useState("");
+  const [restoring, setRestoring] = useState(true);
   const [notice, setNotice] = useState("");
+  const [revoking, setRevoking] = useState(false);
+  const ignoreSignOut = useRef(false);
   const { pathname } = useLocation();
   const clear = useCallback(
     (message: string) => {
@@ -273,29 +277,72 @@ export function Pilot({ auth, config }: { auth: Provider; config: { url: string;
     },
     [client],
   );
-  const expire = useCallback(() => clear("Your session ended. Sign in again."), [clear]);
-  useEffect(() => auth.onExpiry(expire), [auth, expire]);
+  const onSignedOut = useCallback(() => {
+    if (!ignoreSignOut.current) clear("Your session ended. Sign in again.");
+  }, [clear]);
+  const expire = useCallback(() => {
+    clear("Your session ended. Sign in again.");
+    setRevoking(true);
+  }, [clear]);
+  useEffect(() => {
+    if (!revoking) return;
+    ignoreSignOut.current = true;
+    void auth
+      .signOut()
+      .catch(() => {})
+      .finally(() => {
+        ignoreSignOut.current = false;
+        setRevoking(false);
+      });
+  }, [auth, revoking]);
+  useEffect(() => {
+    let cancelled = false;
+    void auth
+      .session()
+      .then((s) => {
+        if (!cancelled) setAccount(s?.userId ?? "");
+      })
+      .catch(() => {
+        if (!cancelled) setAccount("");
+      })
+      .finally(() => {
+        if (!cancelled) setRestoring(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth]);
+  useEffect(() => auth.onExpiry(onSignedOut), [auth, onSignedOut]);
   const api = useMemo(() => apiFor(config, auth, account, expire), [config, auth, account, expire]);
   const [exiting, setExiting] = useState(false);
   async function leave(message = "") {
     setExiting(true);
     clear("");
+    ignoreSignOut.current = true;
     try {
       await auth.signOut();
       clear(message);
     } catch {
       window.location.replace("/login");
       return;
+    } finally {
+      ignoreSignOut.current = false;
     }
     setExiting(false);
   }
   if (exiting) return <main className="empty">Signing out…</main>;
+  if (restoring)
+    return (
+      <main className="empty">
+        <output>Restoring session…</output>
+      </main>
+    );
   if (!account)
     return pathname === "/login" ? (
       <Credentials
         notice={notice}
         submit={async (v) => {
-          const session = await auth.login(v.email.trim(), v.password);
+          const session = await auth.login(v.identifier.trim(), v.password);
           setAccount(session.userId);
         }}
       />

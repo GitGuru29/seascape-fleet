@@ -125,7 +125,14 @@ function Editor({
             action: action === "update" ? "change-role" : action,
             ...(row ? { userId: row.id } : {}),
             ...(action === "create"
-              ? { email: value("email"), displayName: value("displayName") }
+              ? {
+                  email: value("email").toLowerCase() || null,
+                  employeeCode: value("employeeCode").toUpperCase() || null,
+                  displayName: value("displayName"),
+                }
+              : {}),
+            ...(action === "update"
+              ? { employeeCode: value("employeeCode").toUpperCase() || null }
               : {}),
             ...(saving ? { role, scope: form.getAll("scope") } : {}),
           })
@@ -146,8 +153,8 @@ function Editor({
           });
     if (!parsed.success) {
       setProblem(
-        role === "junior" && table === "profiles"
-          ? "Choose at least one site and check the account details."
+        table === "profiles"
+          ? (parsed.error.issues[0]?.message ?? "Check the Employee ID, email and site selection.")
           : "Check all fields, including start and end dates.",
       );
       return;
@@ -197,7 +204,19 @@ function Editor({
             {table === "profiles" && saving && (
               <>
                 {user ? (
-                  <p>{user.display_name}</p>
+                  <>
+                    <p>{user.display_name}</p>
+                    <label>
+                      Employee ID (optional)
+                      <input
+                        name="employeeCode"
+                        maxLength={64}
+                        placeholder={demo ? "DEMO-SUP-03" : "e.g. EMP-014"}
+                        defaultValue={user.employee_code ?? ""}
+                        autoComplete="off"
+                      />
+                    </label>
+                  </>
                 ) : (
                   <>
                     <label>
@@ -205,14 +224,22 @@ function Editor({
                       <input name="displayName" maxLength={120} required />
                     </label>
                     <label>
-                      Individual email
+                      Employee ID (optional if email provided)
+                      <input
+                        name="employeeCode"
+                        placeholder={demo ? "DEMO-SUP-03" : "e.g. EMP-014"}
+                        maxLength={64}
+                        autoComplete="off"
+                      />
+                    </label>
+                    <label>
+                      Individual email (optional if Employee ID provided)
                       <input
                         name="email"
                         type="email"
-                        placeholder={demo ? "user@example.invalid" : "Company-assigned email"}
+                        placeholder={demo ? "user@example.invalid" : "Company or personal email"}
                         maxLength={254}
                         autoComplete="off"
-                        required
                       />
                     </label>
                   </>
@@ -248,7 +275,8 @@ function Editor({
                 {role === "supervisor" && <p>Vehicle access is managed in Assignments.</p>}
                 {!user && (
                   <label className="check">
-                    <input type="checkbox" required />I verified this individual email and identity.
+                    <input type="checkbox" required />I verified this employee’s identity and
+                    sign-in details.
                   </label>
                 )}
               </>
@@ -441,7 +469,9 @@ function Editor({
                           .filter((p) => p.active && p.role === "supervisor")
                           .map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.display_name}
+                              {p.employee_code
+                                ? p.employee_code + " · " + p.display_name
+                                : p.display_name}
                             </option>
                           ))}
                       </select>

@@ -1,6 +1,6 @@
 export type Session = { userId: string; token: string };
 export type Provider = {
-  login: (email: string, password: string) => Promise<Session>;
+  login: (identifier: string, password: string) => Promise<Session>;
   session: () => Promise<Session | null>;
   signOut: () => Promise<void>;
   onExpiry: (expire: () => void) => () => void;

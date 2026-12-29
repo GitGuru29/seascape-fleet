@@ -263,3 +263,114 @@ test("inspection endpoints verify actor, preserve draft conflict codes and suppo
     assert.ok(!JSON.stringify(result).includes(config.service));
   }
 });
+
+test("sign-in resolves Employee ID server-side without leaking emails and enforces rate limits", async () => {
+  const ok = mock("sign-in", (c) => {
+    if (c.path.endsWith("resolve_employee_login"))
+      return Response.json({ email: "private@example.invalid" });
+    if (c.path.includes("grant_type"))
+      return Response.json({
+        user: { id: actor },
+        access_token: bearer(),
+        refresh_token: "refresh-token-value",
+      });
+    return undefined;
+  });
+  const res = await ok.send({ employeeCode: "emp-001", password: "valid-password-123" }, "");
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.userId, actor);
+  assert.equal(body.refreshToken, "refresh-token-value");
+  assert.ok(typeof body.accessToken === "string");
+  assert.ok(!JSON.stringify(body).includes("private@example.invalid"));
+  assert.equal(
+    ok.calls.find((c) => c.path.endsWith("resolve_employee_login"))?.body.p_employee_code,
+    "EMP-001",
+  );
+
+  // Unknown employee ID returns 401 INVALID_CREDENTIALS with no email leak.
+  const unknown = mock("sign-in", (c) => {
+    if (c.path.endsWith("resolve_employee_login")) return Response.json({ email: null });
+    if (c.path.includes("grant_type")) return Response.json({ error: "invalid" }, { status: 400 });
+    return undefined;
+  });
+  const unkRes = await unknown.send({ employeeCode: "EMP-999", password: "wrong" }, "");
+  assert.equal(unkRes.status, 401);
+  assert.equal((await unkRes.json()).error.code, "INVALID_CREDENTIALS");
+
+  // Rate-limited lookup returns 429.
+  const limited = mock("sign-in", (c) =>
+    c.path.endsWith("resolve_employee_login")
+      ? Response.json({ code: "P0429" }, { status: 500 })
+      : undefined,
+  );
+  assert.equal((await limited.send({ employeeCode: "EMP-001", password: "x" }, "")).status, 429);
+
+  // Disallowed origin is rejected.
+  assert.equal(
+    (await ok.send({ employeeCode: "EMP-001", password: "x" }, "", "https://evil.invalid")).status,
+    403,
+  );
+});
+
+test("admin-users supports Employee ID only, Email only, and both while rejecting invalid inputs", async () => {
+  // Employee ID only provisions synthetic @auth.seascape.invalid Auth email.
+  const codeOnly = mock("admin-users");
+  const r1 = await codeOnly.send({
+    action: "create",
+    idempotencyKey: id(),
+    employeeCode: "emp-010",
+    email: null,
+    displayName: "Field Sup",
+    role: "supervisor",
+    scope: [],
+  });
+  assert.equal(r1.status, 200);
+  const authCall = codeOnly.calls.find((c) => c.path === "/auth/v1/admin/users");
+  assert.match(String(authCall?.body.email), /^emp\..+@auth\.seascape\.invalid$/);
+  const scopeCall = codeOnly.calls.find((c) => c.path.endsWith("admin_change_scope"));
+  assert.ok(scopeCall);
+  assert.equal((scopeCall.body.p_body as Record<string, unknown>).employeeCode, "EMP-010");
+
+  // Both Email and Employee ID.
+  const both = mock("admin-users");
+  const r2 = await both.send({
+    action: "create",
+    idempotencyKey: id(),
+    employeeCode: "emp-011",
+    email: "sup11@example.invalid",
+    displayName: "Both Sup",
+    role: "supervisor",
+    scope: [],
+  });
+  assert.equal(r2.status, 200);
+  assert.equal(
+    both.calls.find((c) => c.path === "/auth/v1/admin/users")?.body.email,
+    "sup11@example.invalid",
+  );
+
+  // Neither email nor employeeCode rejected; reserved domain rejected.
+  assert.equal(
+    accounts.safeParse({
+      action: "create",
+      idempotencyKey: id(),
+      displayName: "Nobody",
+      role: "supervisor",
+      scope: [],
+      email: null,
+      employeeCode: null,
+    }).success,
+    false,
+  );
+  assert.equal(
+    accounts.safeParse({
+      action: "create",
+      idempotencyKey: id(),
+      displayName: "Spoof",
+      role: "supervisor",
+      scope: [],
+      email: "x@auth.seascape.invalid",
+    }).success,
+    false,
+  );
+});

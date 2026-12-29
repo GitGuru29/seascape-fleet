@@ -19,6 +19,7 @@ export const profile = z.object({
   ...common,
   role,
   display_name: z.string(),
+  employee_code: z.string().nullable().optional(),
   active: z.boolean(),
   must_change_password: z.boolean(),
 });
@@ -142,7 +143,7 @@ export function describe(row: Row, data: Directory) {
   if ("role" in row)
     return [
       row.display_name,
-      roleNames[row.role],
+      row.employee_code ? row.employee_code + " · " + roleNames[row.role] : roleNames[row.role],
       row.site_memberships.map((s) => site(s.site_id)).join(", "),
     ] as const;
   const dates = row.active_from + " – " + (row.active_until ?? "Ongoing");

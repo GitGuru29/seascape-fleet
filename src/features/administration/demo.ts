@@ -37,6 +37,7 @@ export function sampleDirectory(): Directory {
         id: id(2),
         role: "admin",
         display_name: "Administrator 01",
+        employee_code: "DEMO-ADM-01",
         active: true,
         must_change_password: false,
         version: 1,
@@ -46,6 +47,7 @@ export function sampleDirectory(): Directory {
         id: id(3),
         role: "senior",
         display_name: "Senior executive 01",
+        employee_code: "DEMO-SEN-01",
         active: true,
         must_change_password: false,
         version: 1,
@@ -55,6 +57,7 @@ export function sampleDirectory(): Directory {
         id: id(4),
         role: "junior",
         display_name: "Junior executive 01",
+        employee_code: "DEMO-JUN-01",
         active: true,
         must_change_password: false,
         version: 1,
@@ -64,6 +67,7 @@ export function sampleDirectory(): Directory {
         id: id(5),
         role: "supervisor",
         display_name: "Supervisor 01",
+        employee_code: "DEMO-SUP-01",
         active: true,
         must_change_password: false,
         version: 1,
@@ -73,6 +77,7 @@ export function sampleDirectory(): Directory {
         id: id(6),
         role: "supervisor",
         display_name: "Supervisor 02",
+        employee_code: "DEMO-SUP-02",
         active: true,
         must_change_password: false,
         version: 1,
@@ -119,12 +124,20 @@ export function changeDemo(
     if ("scope" in change && change.scope.some((s) => !siteActive(s)))
       reject("Choose active sites.");
     if (change.action === "create") {
-      if (!change.email.endsWith(".invalid"))
+      const cleanEmail = change.email ?? null;
+      const cleanCode = change.employeeCode ?? null;
+      if (!cleanEmail && !cleanCode) {
+        reject("Provide an individual email, an Employee ID, or both.");
+      }
+      if (cleanEmail && !cleanEmail.endsWith(".invalid"))
         reject("Use a fictional email ending in .invalid in the demo.");
+      if (cleanCode && copy.profiles.some((p) => p.employee_code === cleanCode))
+        reject("This Employee ID is in use.");
       copy.profiles.push({
         id: crypto.randomUUID(),
         role: change.role,
         display_name: change.displayName,
+        employee_code: cleanCode,
         active: true,
         must_change_password: true,
         site_memberships: change.scope.map((site_id) => ({ site_id })),
@@ -139,6 +152,16 @@ export function changeDemo(
           copy.assignments.some((a) => a.supervisor_id === row.id && usable(a))
         )
           reject("Cancel active assignments first.");
+        if (change.employeeCode !== undefined) {
+          const nextCode = change.employeeCode ?? null;
+          if (
+            nextCode &&
+            copy.profiles.some((p) => p.id !== row.id && p.employee_code === nextCode)
+          ) {
+            reject("This Employee ID is in use.");
+          }
+          row.employee_code = nextCode;
+        }
         row.role = change.role;
         row.site_memberships = change.scope.map((site_id) => ({ site_id }));
       } else if (change.action === "disable") {

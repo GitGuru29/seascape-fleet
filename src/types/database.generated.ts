@@ -643,6 +643,7 @@ export type Database = {
           created_at: string
           credential_lock: string | null
           display_name: string
+          employee_code: string | null
           id: string
           must_change_password: boolean
           role: Database["public"]["Enums"]["app_role"]
@@ -654,6 +655,7 @@ export type Database = {
           created_at?: string
           credential_lock?: string | null
           display_name: string
+          employee_code?: string | null
           id: string
           must_change_password?: boolean
           role: Database["public"]["Enums"]["app_role"]
@@ -665,6 +667,7 @@ export type Database = {
           created_at?: string
           credential_lock?: string | null
           display_name?: string
+          employee_code?: string | null
           id?: string
           must_change_password?: boolean
           role?: Database["public"]["Enums"]["app_role"]
@@ -1008,6 +1011,10 @@ export type Database = {
       }
       requeue_sync_job: {
         Args: { p_actor: string; p_body: Json; p_session: string }
+        Returns: Json
+      }
+      resolve_employee_login: {
+        Args: { p_client_hash: string; p_employee_code: string }
         Returns: Json
       }
       review_defect: {

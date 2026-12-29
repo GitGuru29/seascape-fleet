@@ -12,7 +12,13 @@ import {
 import { mockSheets, runWorker } from "./mirror.ts";
 import { driveAdapter, type GoogleClient, sheetsAdapter } from "./google.ts";
 import { type InspectionRoute, inspectionRoutes, save } from "./inspections.ts";
-import { accounts, type AccountWrite, fleet, password } from "./contracts.ts";
+import {
+  accounts,
+  type AccountWrite,
+  employeeSignIn,
+  fleet,
+  password,
+} from "./contracts.ts";
 import { sanitizeMetadata } from "./audit.ts";
 import {
   auditQuery,
@@ -35,6 +41,7 @@ export interface Config {
   workerSecret?: string;
 }
 export type Operation =
+  | "sign-in"
   | "upload-evidence"
   | "evidence-content"
   | "sync-worker"
@@ -60,6 +67,13 @@ class Problem extends Error {
 }
 function unauthorized() {
   return new Problem(401, "SESSION_EXPIRED", "Sign in again to continue.");
+}
+function invalidCredentials() {
+  return new Problem(
+    401,
+    "INVALID_CREDENTIALS",
+    "Unable to sign in. Check your credentials and connection.",
+  );
 }
 function invalid() {
   return new Problem(422, "INVALID_INPUT", "Check the fields and try again.");
@@ -307,13 +321,20 @@ async function changePassword(
 }
 async function account(api: Transport, actor: Actor, body: AccountWrite) {
   if (body.action === "create") {
-    const { email, ...details } = body;
+    const cleanEmail = body.email ?? null;
+    const cleanCode = body.employeeCode ?? null;
+    const digestSource = cleanEmail ?? ("employee:" + cleanCode);
     const digest = await crypto.subtle.digest(
       "SHA-256",
-      new TextEncoder().encode(email),
+      new TextEncoder().encode(digestSource),
     );
     const profile = {
-      ...details,
+      idempotencyKey: body.idempotencyKey,
+      action: body.action,
+      role: body.role,
+      scope: body.scope,
+      displayName: body.displayName,
+      ...(cleanCode ? { employeeCode: cleanCode } : {}),
       emailDigest: btoa(String.fromCharCode(...new Uint8Array(digest))),
     };
     const reservation = await api.rpc("begin_provision", {
@@ -322,8 +343,10 @@ async function account(api: Transport, actor: Actor, body: AccountWrite) {
     });
     if (reservation.reserved !== true) throw conflict();
     const secret = temporarySecret();
+    const authEmail = cleanEmail ??
+      ("emp." + crypto.randomUUID() + "@auth.seascape.invalid");
     const auth = await api.admin("", {
-      email,
+      email: authEmail,
       password: secret,
       email_confirm: true,
     });
@@ -462,6 +485,59 @@ export function handler(
         throw new Problem(405, "METHOD", "Unsupported method.");
       }
       if (!config.anon || !config.service || !config.url) throw unavailable();
+      if (operation === "sign-in") {
+        const rawBody = await readBody(request, 2048);
+        const clientIp = request.headers.get("cf-connecting-ip") ??
+          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+          "local";
+        const hashBytes = new Uint8Array(
+          await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(
+              clientIp + ":" + config.service.slice(0, 16),
+            ),
+          ),
+        );
+        const clientHash = Array.from(hashBytes)
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        const parsed = employeeSignIn.safeParse(rawBody);
+        if (!parsed.success) throw invalidCredentials();
+        const api = transport(config, send);
+        const lookup = await api.rpc("resolve_employee_login", {
+          p_employee_code: parsed.data.employeeCode,
+          p_client_hash: clientHash,
+        });
+        const resolvedEmail = typeof lookup.email === "string" &&
+            lookup.email.length > 0
+          ? lookup.email
+          : null;
+        let verifiedAuth: Json;
+        try {
+          verifiedAuth = await api.verify(
+            resolvedEmail ??
+              ("unmatched." + crypto.randomUUID() + "@auth.seascape.invalid"),
+            parsed.data.password,
+          );
+        } catch (error) {
+          if (error instanceof Problem && error.code === "CREDENTIAL_CHECK") {
+            throw invalidCredentials();
+          }
+          throw error;
+        }
+        const userId = (verifiedAuth.user as Json | undefined)?.id;
+        if (
+          !resolvedEmail ||
+          typeof verifiedAuth.access_token !== "string" ||
+          typeof verifiedAuth.refresh_token !== "string" ||
+          !isUuid(userId)
+        ) throw invalidCredentials();
+        return reply(200, {
+          accessToken: verifiedAuth.access_token,
+          refreshToken: verifiedAuth.refresh_token,
+          userId,
+        });
+      }
       const token = /^Bearer ([^\s]+)$/i.exec(
         request.headers.get("Authorization") ?? "",
       )?.[1];

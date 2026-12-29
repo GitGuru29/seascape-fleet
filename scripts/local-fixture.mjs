@@ -40,7 +40,7 @@ export function localStack() {
         : await response.json().catch(() => null);
     return { status: response.status, data, headers: response.headers };
   }
-  async function firstAdmin(email, password) {
+  async function firstAdmin(email, password, employeeCode = null) {
     const auth = await request("/auth/v1/admin/users", {
       setup: true,
       body: { email, password, email_confirm: true },
@@ -53,6 +53,7 @@ export function localStack() {
       body: {
         id: userId,
         display_name: "Local test administrator",
+        ...(employeeCode ? { employee_code: employeeCode } : {}),
         role: "admin",
         must_change_password: true,
       },
@@ -89,13 +90,18 @@ export function localStack() {
 
 if (import.meta.main) {
   const email = "admin-" + randomUUID().slice(0, 8) + "@example.invalid";
+  const code = "ADM-" + randomUUID().slice(0, 6).toUpperCase();
   const password = readFileSync(0, "utf8").replace(/\r?\n$/, "");
   if (password.length < 12 || Buffer.byteLength(password) > 72)
     throw new Error("Use at least 12 characters and at most 72 bytes.");
   const stack = localStack();
   stack.configureBrowser();
-  await stack.firstAdmin(email, password);
+  await stack.firstAdmin(email, password, code);
   console.log(
-    "Local administrator created for " + email + ". Change your temporary password at sign-in.",
+    "Local administrator created for " +
+      email +
+      " (Employee ID: " +
+      code +
+      "). Change your temporary password at sign-in.",
   );
 }

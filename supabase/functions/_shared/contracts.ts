@@ -28,6 +28,29 @@ export function categoryForAssetType(
   return "road";
 }
 const name = z.string().trim().min(1).max(120);
+export const employeeCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .min(2)
+  .max(64)
+  .regex(
+    /^[A-Z0-9][A-Z0-9._/-]*$/,
+    "Use 2–64 letters, numbers, hyphens, dots, slashes or underscores (no spaces or @).",
+  );
+export const externalEmail = z
+  .email()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .refine(
+    (v) => !v.endsWith("@auth.seascape.invalid"),
+    "Reserved internal address domain.",
+  );
+export const employeeSignIn = z.strictObject({
+  employeeCode,
+  password: z.string().min(1).max(128),
+});
 const uuid = z.uuid();
 const version = z.int().positive();
 const scope = z.array(uuid).max(100).refine((v) =>
@@ -42,18 +65,23 @@ export const accounts = z.discriminatedUnion("action", [
     ...roleFields,
     action: z.literal("create"),
     displayName: name,
-    email: z.email().max(254),
+    email: externalEmail.nullable().optional(),
+    employeeCode: employeeCode.nullable().optional(),
   }),
   z.strictObject({
     ...existing,
     ...roleFields,
     action: z.literal("change-role"),
+    employeeCode: employeeCode.nullable().optional(),
   }),
   z.strictObject({ ...existing, action: z.literal("reset") }),
   z.strictObject({ ...existing, action: z.literal("disable") }),
 ]).refine(
   (v) => !("scope" in v) || ((v.role === "junior") === (v.scope.length > 0)),
   "Only junior executives require site access.",
+).refine(
+  (v) => v.action !== "create" || Boolean(v.email || v.employeeCode),
+  "Provide an individual email, an Employee ID, or both.",
 );
 export const password = z.strictObject({
   temporaryPassword: z.string().min(1).max(128),

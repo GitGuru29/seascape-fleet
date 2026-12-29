@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { Brand } from "../../components/Brand";
-type LoginFields = { email: string; password: string; next: string; repeat: string };
+type LoginFields = { identifier: string; password: string; next: string; repeat: string };
 export function Credentials({
   example,
   notice = "",
@@ -38,7 +38,9 @@ export function Credentials({
             } catch (error) {
               setError("root", {
                 message:
-                  change && error instanceof Error
+                  (change ||
+                    (error instanceof Error && error.message.startsWith("Too many requests"))) &&
+                  error instanceof Error
                     ? error.message
                     : "Unable to sign in. Check your credentials and connection.",
               });
@@ -52,18 +54,21 @@ export function Credentials({
               ? "Local walkthrough with generated sample values. No login or password change will be sent."
               : change
                 ? "Choose a new password of at least 12 characters to access your workspace."
-                : "Use your individual Seascape account."}
+                : "Sign in with your assigned email address or Employee ID."}
           </p>
           {notice && <output>{notice}</output>}
           {!change && (
             <label>
-              Email
+              Email or Employee ID
               <input
-                type="email"
+                type="text"
                 required
                 readOnly={!!example}
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={254}
                 autoComplete={example ? "off" : "username"}
-                {...register("email")}
+                {...register("identifier")}
               />
             </label>
           )}

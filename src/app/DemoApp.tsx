@@ -28,7 +28,7 @@ function SignInWalkthrough() {
   const [example] = useState(() => {
     const next = crypto.randomUUID();
     return {
-      email: "supervisor@example.invalid",
+      identifier: "supervisor@example.invalid",
       password: crypto.randomUUID(),
       next,
       repeat: next,
