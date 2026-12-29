@@ -4,10 +4,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  applyAssets,
   assertOutsideRepo,
   deterministicKey,
   normalizeCode,
   parseCsv,
+  resolveImportTarget,
   validateAssetCsv,
 } from "../../scripts/fleet/import-assets.mjs";
 
@@ -67,4 +69,142 @@ test("deterministicKey produces stable UUIDs and assertOutsideRepo rejects files
   const outside = join(dir, "assets.csv");
   await writeFile(outside, "site,asset_type,fleet_code\n");
   assert.equal((await assertOutsideRepo(outside, process.cwd())).endsWith("assets.csv"), true);
+});
+
+test("resolveImportTarget enforces exact host confirmation, HTTPS, and non-service tokens", () => {
+  const adminToken = ["hdr", btoa(JSON.stringify({ role: "authenticated" })), "sig"].join(".");
+  const serviceToken = ["hdr", btoa(JSON.stringify({ role: "service_role" })), "sig"].join(".");
+  const anonKey = "sb_publishable_synthetic_public";
+
+  // Local mode defaults to loopback and rejects remote URLs unless --remote is explicit.
+  assert.deepEqual(
+    resolveImportTarget({
+      env: { FLEET_IMPORT_ANON_KEY: anonKey, FLEET_IMPORT_TOKEN: adminToken },
+    }),
+    { url: "http://127.0.0.1:54321", anon: anonKey, token: adminToken, remote: false },
+  );
+  assert.throws(
+    () =>
+      resolveImportTarget({
+        env: {
+          FLEET_IMPORT_URL: "https://syn-proj.supabase.co",
+          FLEET_IMPORT_ANON_KEY: anonKey,
+          FLEET_IMPORT_TOKEN: adminToken,
+        },
+      }),
+    /loopback/,
+  );
+
+  // Remote mode requires exact Supabase HTTPS origin, public key, and matching --confirm-host.
+  assert.throws(
+    () =>
+      resolveImportTarget({
+        remote: true,
+        confirmHost: "",
+        env: {
+          FLEET_IMPORT_URL: "https://syn-proj.supabase.co",
+          FLEET_IMPORT_ANON_KEY: anonKey,
+          FLEET_IMPORT_TOKEN: adminToken,
+        },
+      }),
+    /--confirm-host=syn-proj\.supabase\.co/,
+  );
+  assert.throws(
+    () =>
+      resolveImportTarget({
+        remote: true,
+        confirmHost: "other-proj.supabase.co",
+        env: {
+          FLEET_IMPORT_URL: "https://syn-proj.supabase.co",
+          FLEET_IMPORT_ANON_KEY: anonKey,
+          FLEET_IMPORT_TOKEN: adminToken,
+        },
+      }),
+    /--confirm-host=syn-proj\.supabase\.co/,
+  );
+  assert.throws(
+    () =>
+      resolveImportTarget({
+        remote: true,
+        confirmHost: "syn-proj.supabase.co",
+        env: {
+          FLEET_IMPORT_URL: "https://syn-proj.supabase.co",
+          FLEET_IMPORT_ANON_KEY: anonKey,
+          FLEET_IMPORT_TOKEN: serviceToken,
+        },
+      }),
+    /never a service_role key/,
+  );
+  assert.throws(
+    () =>
+      resolveImportTarget({
+        remote: true,
+        confirmHost: "127.0.0.1",
+        env: {
+          FLEET_IMPORT_URL: "http://127.0.0.1:54321",
+          FLEET_IMPORT_ANON_KEY: anonKey,
+          FLEET_IMPORT_TOKEN: adminToken,
+        },
+      }),
+    /https:\/\/<project>\.supabase\.co/,
+  );
+  assert.deepEqual(
+    resolveImportTarget({
+      remote: true,
+      confirmHost: "SYN-PROJ.supabase.co",
+      env: {
+        FLEET_IMPORT_URL: "https://syn-proj.supabase.co/",
+        FLEET_IMPORT_ANON_KEY: anonKey,
+        FLEET_IMPORT_TOKEN: adminToken,
+      },
+    }),
+    { url: "https://syn-proj.supabase.co", anon: anonKey, token: adminToken, remote: true },
+  );
+});
+
+test("applyAssets creates missing sites, replays idempotently, and uses only the target origin", async () => {
+  const calls = [];
+  const existingSiteId = "20000000-0000-4000-8000-000000000001";
+  const newSiteId = "20000000-0000-4000-8000-000000000002";
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, body: init.body ? JSON.parse(init.body) : null });
+    if (url.includes("/rest/v1/sites")) {
+      return Response.json([{ id: existingSiteId, name: "Existing Depot" }]);
+    }
+    const body = JSON.parse(init.body);
+    if (body.entity === "sites") return Response.json({ id: newSiteId, version: 1 });
+    if (body.data.fleetCode === "SYN-T-01") {
+      return Response.json({ id: "30000000-0000-4000-8000-000000000001", version: 1 });
+    }
+    return Response.json({
+      id: "30000000-0000-4000-8000-000000000002",
+      version: 1,
+      replayed: true,
+    });
+  };
+  const csv = [
+    "site,asset_type,fleet_code,registration,serial_no,year_of_manufacture,active",
+    "Existing Depot,tipper,SYN-T-01,SYN-1001,,2020,true",
+    "New Depot,forklift,SYN-F-01,,SER-2001,2025,true",
+  ].join("\n");
+  const { assets } = validateAssetCsv(csv, "2026-12-29");
+  const result = await applyAssets(
+    assets,
+    {
+      url: "https://syn-proj.supabase.co",
+      anon: "sb_publishable_synthetic",
+      token: "tok",
+      remote: true,
+    },
+    fakeFetch,
+  );
+  assert.deepEqual(result, {
+    target: "syn-proj.supabase.co",
+    createdSites: 1,
+    replayedSites: 0,
+    createdVehicles: 1,
+    replayedVehicles: 1,
+  });
+  assert.ok(calls.every((c) => c.url.startsWith("https://syn-proj.supabase.co/")));
+  assert.equal(calls.length, 4);
 });

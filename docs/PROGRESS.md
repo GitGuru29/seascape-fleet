@@ -509,3 +509,64 @@ company approvals, real cloud setup and owner authorization.
 | `npm run check:discovery`                                           | Passed (9 files formatted, lint/typecheck OK, **3/3** Deno discovery tests).                |
 | `npm run check:edge`, `npm run db:test`, `npm run test:local`       | Not re-run here (no SQL, Edge Function or migration files changed).                         |
 | `npm run test:e2e`, live cloud project, Google sandbox, real deploy | Not run (headless Chrome sandbox issue; no cloud resources or deployments were authorized). |
+
+## Remote fleet import mode (Phase 7 prep) · 29 December 2026
+
+**Implemented and verified locally with mocked HTTPS responses.** Zero real fleet identifiers,
+plates, names, signatures or client documents were committed to Git.
+
+### Changes
+
+- Updated [scripts/fleet/import-assets.mjs](../scripts/fleet/import-assets.mjs) with exported
+  `resolveImportTarget` and `applyAssets` supporting `--remote --confirm-host=<project>.supabase.co`
+  alongside strict default loopback mode. Rejects non-Supabase/HTTP URLs, mismatched confirm hosts,
+  `service_role` keys/tokens, missing env vars and `--allow-temp` with `--remote`; reports created
+  vs. replayed site and vehicle counts.
+- Added unit tests in `tests/unit/fleet-import.test.mjs` covering local/remote target guards,
+  `service_role` rejection, exact host confirmation, idempotent replay counts and single-origin
+  requests.
+- Logged redacted client responses (site grouping decisions, Homagama plate received outside Git,
+  legible Forklift 31-item & Loader 14-item forms, S-Lon road PDF) in `docs/DECISIONS.md`.
+
+### Verification
+
+| Command or inspection                                              | Observed result                                                                      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `npm run format` and `npm run check`                               | Passed (0 warnings/errors, **83/83** Node tests, `tsc --noEmit`, locked prod build). |
+| `npm run check:discovery`                                          | Passed (9 files formatted, lint/typecheck OK, **3/3** Deno discovery tests).         |
+| `npm run check:edge`, `npm run db:test`, `npm run test:local`      | Not re-run here (no SQL, migration or Edge Function files changed).                  |
+| `npm run build:demo`                                               | Not re-run here (no UI files changed).                                               |
+| Privacy check (no real plate/names/client images in repo diff)     | Passed (`0` matches in `git diff`).                                                  |
+| Remote live apply, `npm run test:e2e`, Google sandbox, real deploy | Not run (no live cloud project or deployment authorized yet).                        |
+
+## Deduplicated docs and provisional Forklift/Loader checklists (`0009`) · 29 December 2026
+
+**Implemented locally (`demo_only = true`, zero client PII in Git).** Duplicate sections in
+`docs/DECISIONS.md` and `docs/PROGRESS.md` removed; duplicate Loader image and S-Lon road PDF not
+re-seeded.
+
+### Changes
+
+- Added [docs/demo-forklift-v1.json](demo-forklift-v1.json) (31 items, 4 sections, `good_bad_na`,
+  `hours`, Shift/Fuel/Technician) and [docs/demo-loader-v1.json](demo-loader-v1.json) (14 items,
+  `yes_no_na`, `hours`, inverted polarity on `eq.unusual_noises`).
+- Forward migration `0009_equipment_templates.sql` adds `checklist_templates.answer_style` and
+  `meter_type`, `checklist_items.invert_polarity` and `review_note`, `inspections.shift`,
+  `meter_hours`, `fuel_level` and `technician_name`, `public.asset_type_templates` (with RLS and
+  trigger), updated `private.eligible`, `create_draft`, `save_draft` and operator-only
+  `private.install_equipment_demos()`.
+- Updated `scripts/activate-demo.mjs`, `supabase/functions/_shared/inspections.ts`,
+  `src/features/inspections/{model,remote,Editor,Detail,Pages,demo}.ts(x)`,
+  `src/features/templates/Checklist.tsx`, `src/features/administration/{Directory,demo}.ts(x)`.
+- Added `supabase/tests/database/equipment_templates.test.sql` and expanded unit tests in
+  `database.test.ts`, `inspection.test.ts` and `render.test.mjs`.
+
+### Verification
+
+| Command or inspection                                            | Observed result                                                                               |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `npm run format`, `npm run check`, `check:edge`, `build:demo`    | Passed (0 warnings/errors, **85/85** Node tests, 17 Edge Functions, prod + demo builds).      |
+| `npm run db:reset`, `npm run db:test`, `npm run db:types`        | Migrations `0001`–`0009` applied; **247/247** pgTAP assertions (8 suites); types regenerated. |
+| `npm run db:demo`, `npm run test:local`, `npm run sync:local`    | Passed live (18.58s); road, forklift & loader enabled; sync `{ done: 3, dead: 0 }`.           |
+| `npm run check:discovery` and privacy scan on `git diff`         | Passed (11 files formatted, **3/3** Deno tests, `0` duplicate headings, `0` privacy hits).    |
+| `npm run test:e2e`, real Google sandbox, production cloud deploy | Not run (headless Chrome sandbox issue; cloud setup and production approval still pending).   |

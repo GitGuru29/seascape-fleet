@@ -314,7 +314,7 @@ export function supervisorFleet(data: Directory, today = colomboDay(new Date()))
   return data.vehicles
     .filter(
       (v) =>
-        v.category === "road" &&
+        (v.category === "road" || v.asset_type === "forklift" || v.asset_type === "loader") &&
         effective(v, today) === "Active" &&
         data.sites.some((s) => s.id === v.site_id && effective(s, today) === "Active") &&
         scope.some((a) => a.vehicle_id === v.id),

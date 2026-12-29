@@ -54,6 +54,8 @@ test("checklist preview keeps six groups and 27 read-only labels", () => {
   assert.equal(html.match(/<details\b/g)?.length, 6);
   assert.equal(html.match(/<li>/g)?.length, 27);
   assert.match(html, /Grease Jack<small>Verify terminology/);
+  assert.match(html, /Forklift \(31\)/);
+  assert.match(html, /Loader \(14\)/);
   assert.doesNotMatch(html, /<input|<textarea/);
 });
 

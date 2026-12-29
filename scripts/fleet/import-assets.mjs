@@ -6,6 +6,7 @@ import {
   categoryForAssetType,
   fleet,
 } from "../../supabase/functions/_shared/contracts.ts";
+import { localConfig, productionConfig } from "../../src/features/auth/provider.ts";
 
 // Deterministic UUID derived from SHA-256 so re-running an import replays safely.
 export function deterministicKey(seed) {
@@ -228,23 +229,66 @@ export async function assertOutsideRepo(filePath, repoRoot) {
   return realFile;
 }
 
-async function applyToLocalStack(assets) {
-  const url = process.env.FLEET_IMPORT_URL ?? "http://127.0.0.1:54321";
-  const anon = process.env.FLEET_IMPORT_ANON_KEY ?? "";
-  const token = process.env.FLEET_IMPORT_TOKEN ?? "";
-  if (url !== "http://127.0.0.1:54321") {
-    throw new Error("Only loopback http://127.0.0.1:54321 is permitted in local apply mode.");
+function isServiceRoleToken(token) {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3 || !parts[1]) return false;
+    const payload = JSON.parse(
+      Buffer.from(parts[1].replaceAll("-", "+").replaceAll("_", "/"), "base64").toString("utf8"),
+    );
+    return payload?.role === "service_role";
+  } catch {
+    return false;
   }
+}
+
+export function resolveImportTarget({ remote = false, confirmHost = "", env = process.env } = {}) {
+  const rawUrl = env.FLEET_IMPORT_URL ?? (remote ? "" : "http://127.0.0.1:54321");
+  const anon = env.FLEET_IMPORT_ANON_KEY ?? "";
+  const token = env.FLEET_IMPORT_TOKEN ?? "";
+
   if (!anon || !token) {
     throw new Error("Set FLEET_IMPORT_ANON_KEY and FLEET_IMPORT_TOKEN in your environment.");
   }
+  if (/\s/.test(token) || isServiceRoleToken(token)) {
+    throw new Error(
+      "FLEET_IMPORT_TOKEN must be an individual Administrator session token, never a service_role key.",
+    );
+  }
+
+  if (remote) {
+    const cfg = productionConfig(rawUrl, anon);
+    if (!cfg) {
+      throw new Error(
+        "Remote apply requires an exact https://<project>.supabase.co FLEET_IMPORT_URL and a public publishable/anon key.",
+      );
+    }
+    const hostname = new URL(cfg.url).hostname.toLowerCase();
+    if (!confirmHost || confirmHost.trim().toLowerCase() !== hostname) {
+      throw new Error(
+        `Remote apply requires --confirm-host=${hostname} to confirm the target project.`,
+      );
+    }
+    return { url: cfg.url, anon: cfg.key, token, remote: true };
+  }
+
+  const cfg = localConfig(rawUrl, anon);
+  if (!cfg) {
+    throw new Error(
+      "Only loopback http://127.0.0.1:54321 with a public key is permitted in local apply mode (pass --remote --confirm-host=<host> for HTTPS).",
+    );
+  }
+  return { url: cfg.url, anon: cfg.key, token, remote: false };
+}
+
+export async function applyAssets(assets, target, fetchImpl = fetch) {
   const headers = {
-    apikey: anon,
-    Authorization: "Bearer " + token,
+    apikey: target.anon,
+    Authorization: "Bearer " + target.token,
     "Content-Type": "application/json",
   };
   const callEdge = async (body) => {
-    const res = await fetch(url + "/functions/v1/fleet-mutate", {
+    const res = await fetchImpl(target.url + "/functions/v1/fleet-mutate", {
       method: "POST",
       headers,
       body: JSON.stringify(body),
@@ -252,19 +296,24 @@ async function applyToLocalStack(assets) {
       signal: AbortSignal.timeout(15000),
     });
     const json = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(`Import request failed with HTTP ${res.status}.`);
+    if (!res.ok) {
+      const code = typeof json?.error?.code === "string" ? ` (${json.error.code})` : "";
+      throw new Error(`Import request failed with HTTP ${res.status}${code}.`);
+    }
     return json;
   };
-  const sitesRes = await fetch(url + "/rest/v1/sites?select=id,name&limit=100", {
+  const sitesRes = await fetchImpl(target.url + "/rest/v1/sites?select=id,name&limit=100", {
     headers,
     redirect: "error",
     signal: AbortSignal.timeout(15000),
   });
-  if (!sitesRes.ok) throw new Error("Failed to read existing sites.");
+  if (!sitesRes.ok) throw new Error(`Failed to read existing sites (HTTP ${sitesRes.status}).`);
   const siteMap = new Map((await sitesRes.json()).map((s) => [s.name.toLowerCase(), s.id]));
 
   let createdSites = 0;
+  let replayedSites = 0;
   let createdVehicles = 0;
+  let replayedVehicles = 0;
   const earliestDate = assets.map((a) => a.activeFrom).sort()[0];
   for (const siteName of new Set(assets.map((a) => a.site))) {
     if (siteMap.has(siteName.toLowerCase())) continue;
@@ -275,7 +324,8 @@ async function applyToLocalStack(assets) {
       data: { name: siteName, active: true, activeFrom: earliestDate, activeUntil: null },
     });
     siteMap.set(siteName.toLowerCase(), created.id);
-    if (!created.replayed) createdSites++;
+    if (created.replayed) replayedSites++;
+    else createdSites++;
   }
 
   for (const asset of assets) {
@@ -297,23 +347,36 @@ async function applyToLocalStack(assets) {
         activeUntil: null,
       },
     });
-    if (!result.replayed) createdVehicles++;
+    if (result.replayed) replayedVehicles++;
+    else createdVehicles++;
   }
-  return { createdSites, createdVehicles };
+  return {
+    target: target.remote ? new URL(target.url).hostname : target.url,
+    createdSites,
+    replayedSites,
+    createdVehicles,
+    replayedVehicles,
+  };
 }
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const csvPath = args.find((a) => !a.startsWith("--"));
   const apply = args.includes("--apply");
+  const remote = args.includes("--remote");
   const allowTemp = args.includes("--allow-temp");
+  const confirmArg = args.find((a) => a.startsWith("--confirm-host="));
+  const confirmHost = confirmArg ? confirmArg.slice("--confirm-host=".length) : "";
   const defaultDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Colombo" }).format(
     new Date(),
   );
   if (!csvPath) {
     throw new Error(
-      "Usage: node scripts/fleet/import-assets.mjs /secure/outside-git/assets.csv [--apply]",
+      "Usage: node scripts/fleet/import-assets.mjs /secure/outside-git/assets.csv [--apply] [--remote --confirm-host=<project>.supabase.co]",
     );
+  }
+  if (remote && allowTemp) {
+    throw new Error("--allow-temp cannot be combined with --remote.");
   }
   const targetPath = allowTemp ? resolve(csvPath) : await assertOutsideRepo(csvPath, process.cwd());
   const report = validateAssetCsv(await readFile(targetPath, "utf8"), defaultDate);
@@ -324,7 +387,10 @@ if (import.meta.main) {
   } else if (!apply) {
     console.log(JSON.stringify({ mode: "dry-run", ...summary }, null, 2));
   } else {
-    const applied = await applyToLocalStack(assets);
-    console.log(JSON.stringify({ mode: "apply", ...summary, applied }, null, 2));
+    const target = resolveImportTarget({ remote, confirmHost });
+    const applied = await applyAssets(assets, target);
+    console.log(
+      JSON.stringify({ mode: remote ? "apply-remote" : "apply", ...summary, applied }, null, 2),
+    );
   }
 }

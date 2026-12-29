@@ -232,12 +232,12 @@ function Start({ api, row }: { api: Inspections; row: Entry }) {
     <div className="paper">
       <h2>{row.registration}</h2>
       <p className="intro">
-        {row.site} · {today} · Daily road checklist
+        {row.site} · {today} · Daily checklist
       </p>
       <p>
         {api.demo
-          ? "Provisional v1 · 27 items. This sample resets on reload."
-          : "The server confirms the inspection date and assigns the active provisional version when you start."}
+          ? "Provisional v1 checklist for this asset type. This sample resets on reload."
+          : "The server confirms the inspection date and assigns the active provisional checklist version when you start."}
       </p>
       {failure && (
         <p role="alert" className="problem">

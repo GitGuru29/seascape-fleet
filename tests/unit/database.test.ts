@@ -113,6 +113,7 @@ test("inactive migration seed exactly matches all 27 unsuggested road items", ()
     "reporting",
     "fleet_assets",
     "dual_login",
+    "equipment_templates",
   ]) {
     const suite = readFileSync("supabase/tests/database/" + file + ".test.sql", "utf8");
     assert.equal(
@@ -233,4 +234,40 @@ test("migration 0008 adds employee_code, pre-auth rate limiting and service-only
   assert.match(sql, /create function public\.resolve_employee_login\(/);
   assert.match(sql, /revoke all on function public\.resolve_employee_login\(text, text\)/);
   assert.match(sql, /grant execute on function public\.resolve_employee_login\(text, text\)/);
+});
+
+test("migration 0009 matches forklift and loader provisional JSON specs with no auto-install", () => {
+  const sql = readFileSync("supabase/migrations/0009_equipment_templates.sql", "utf8");
+  const forklift = JSON.parse(readFileSync("docs/demo-forklift-v1.json", "utf8")) as {
+    demoOnly: boolean;
+    productionApproved: boolean;
+    checklist: { items: { code: string }[] };
+  };
+  const loader = JSON.parse(readFileSync("docs/demo-loader-v1.json", "utf8")) as {
+    demoOnly: boolean;
+    productionApproved: boolean;
+    checklist: { items: { code: string; invertPolarity?: boolean }[] };
+  };
+  assert.match(sql, /^begin;[\s\S]*commit;\s*$/);
+  assert.equal(forklift.demoOnly, true);
+  assert.equal(forklift.productionApproved, false);
+  assert.equal(forklift.checklist.items.length, 31);
+  assert.equal(loader.demoOnly, true);
+  assert.equal(loader.productionApproved, false);
+  assert.equal(loader.checklist.items.length, 14);
+  for (const item of forklift.checklist.items) {
+    assert.ok(sql.includes(`'${item.code}'`), item.code);
+  }
+  for (const item of loader.checklist.items) {
+    assert.ok(sql.includes(`'${item.code}'`), item.code);
+  }
+  assert.deepEqual(
+    loader.checklist.items.filter((i) => i.invertPolarity).map((i) => i.code),
+    ["eq.unusual_noises"],
+  );
+  assert.match(
+    sql,
+    /revoke all on function private\.install_equipment_demos\(\)\s+from public, anon, authenticated, service_role;/,
+  );
+  assert.doesNotMatch(sql, /(?:perform|select) private\.install_equipment_demos/);
 });

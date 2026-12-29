@@ -51,7 +51,8 @@ dialog button:disabled {
   color: #3d526b;
   border: 1px solid var(--line);
 }
-.fleet-tabs button[aria-pressed="true"] {
+.fleet-tabs button[aria-pressed="true"],
+.fleet-tabs button[aria-selected="true"] {
   color: #025686;
   border-color: #a6cdec;
   background: #e7f4fc;

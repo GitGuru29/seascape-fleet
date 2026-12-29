@@ -7,8 +7,8 @@ const summary =
   "id,vehicleId:vehicle_id,registration:vehicle_registration_snapshot,site:site_name_snapshot,date:inspection_date,supervisor:supervisor_name_snapshot,reference,submittedAt:submitted_at,state";
 const fields = [
   summary,
-  "siteId:site_id,driverId:driver_id,driver:driver_name_snapshot,mileageKm:mileage_km,additionalRemarks:additional_remarks,attested,version:draft_version,updatedAt:updated_at",
-  "template:checklist_templates(version,items:checklist_items(id,code:item_code,section,label:label_en,labelSi:label_si,required,allowNa:allow_na,photoRequired:photo_required_on_defect,position:sort_order))",
+  "siteId:site_id,driverId:driver_id,driver:driver_name_snapshot,mileageKm:mileage_km,shift,meterHours:meter_hours,fuelLevel:fuel_level,technicianName:technician_name,additionalRemarks:additional_remarks,attested,version:draft_version,updatedAt:updated_at",
+  "template:checklist_templates(code,title,version,answerStyle:answer_style,meterType:meter_type,items:checklist_items(id,code:item_code,section,label:label_en,labelSi:label_si,required,allowNa:allow_na,photoRequired:photo_required_on_defect,invertPolarity:invert_polarity,reviewNote:review_note,position:sort_order))",
   "answers:inspection_responses(itemId:item_id,answer,remarks)",
   "defects(id,itemId:item_id,state,events:defect_events(state:new_state,actor:actor_id,note,at:created_at))",
   "corrections:inspection_corrections(id,actor:actor_id,reason,correction,at:created_at)",
@@ -41,7 +41,7 @@ export function remoteInspections(request: Request, role: Role): Inspections {
         .array()
         .parse(
           await read(
-            "vehicles?select=id,registration,fleet_code,serial_no,site:sites(name),records:inspections(id,state,answers:inspection_responses(item_id))&category=eq.road&order=registration,id&records.inspection_date=eq." +
+            "vehicles?select=id,registration,fleet_code,serial_no,site:sites(name),records:inspections(id,state,answers:inspection_responses(item_id))&asset_type=in.(tipper,prime_mover,truck,forklift,loader)&order=registration,id&records.inspection_date=eq." +
               colomboDay(new Date()) +
               "&records.order=state.desc,updated_at.desc,id&records.limit=1" +
               range(page),

@@ -1,0 +1,207 @@
+{
+  "demoOnly": true,
+  "productionApproved": false,
+  "checklist": {
+    "code": "demo-forklift",
+    "version": 1,
+    "category": "forklift",
+    "title": "Forklift daily checklist",
+    "answerStyle": "good_bad_na",
+    "meterType": "hours",
+    "choices": [
+      "Good",
+      "Bad",
+      "N/A"
+    ],
+    "defaultAnswer": null,
+    "items": [
+      {
+        "code": "acc.forks_clamps",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "Forks, backrest & clamps condition",
+        "labelSi": "ෆෝක්ලිෆ්ට් පසු අන්ද සහ කැලර්ප් හි තත්වය",
+        "reviewNote": "Verify wording"
+      },
+      {
+        "code": "acc.mast_chain",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "Mast chain",
+        "labelSi": "මාස්ට් චේන්"
+      },
+      {
+        "code": "acc.mast_bearing",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "Mast bearing",
+        "labelSi": "මාස්ට් බෙයාරින්"
+      },
+      {
+        "code": "acc.mast_pulley",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "Mast pulley",
+        "labelSi": "මාස්ට් පුලි"
+      },
+      {
+        "code": "acc.mast_hose",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "Mast hose",
+        "labelSi": "මාස්ට් හෝස්"
+      },
+      {
+        "code": "acc.hydraulic_lines",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "All hydraulic lines (hydraulic leaks)",
+        "labelSi": "සියළුම හයිඩ්‍රොලික් ලයින් (හයිඩ්‍රොලික් ලීක්)"
+      },
+      {
+        "code": "acc.main_pressure_hose",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "Main pressure hose",
+        "labelSi": "මේන් ප්‍රෙශර් හෝස්"
+      },
+      {
+        "code": "acc.overhead_guard",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "Overhead guard (ROP)",
+        "labelSi": "ඉහල ආවරනය (ROP)"
+      },
+      {
+        "code": "acc.underbody_leaks",
+        "section": "Accessories & Hydraulics",
+        "labelEn": "Leaks (oil and water under vehicle)",
+        "labelSi": "ලීක් (වාහනය යට ඔයිල් සහ වතුර)"
+      },
+      {
+        "code": "elec.battery",
+        "section": "Electrical System",
+        "labelEn": "Battery condition",
+        "labelSi": "බැටරියේ තත්වය"
+      },
+      {
+        "code": "elec.horn",
+        "section": "Electrical System",
+        "labelEn": "Horn",
+        "labelSi": "නලාව"
+      },
+      {
+        "code": "elec.reverse_horn",
+        "section": "Electrical System",
+        "labelEn": "Reverse horn",
+        "labelSi": "පසුපස නලාව"
+      },
+      {
+        "code": "elec.head_light",
+        "section": "Electrical System",
+        "labelEn": "Head light",
+        "labelSi": "හෙඩ් ලයිට්"
+      },
+      {
+        "code": "elec.back_light",
+        "section": "Electrical System",
+        "labelEn": "Back light",
+        "labelSi": "බැක් ලයිට්"
+      },
+      {
+        "code": "elec.brake_light",
+        "section": "Electrical System",
+        "labelEn": "Brake light",
+        "labelSi": "බ්‍රේක් ලයිට්"
+      },
+      {
+        "code": "elec.signal_light",
+        "section": "Electrical System",
+        "labelEn": "Signal light",
+        "labelSi": "සිග්නල් ලයිට්"
+      },
+      {
+        "code": "elec.beacon_light",
+        "section": "Electrical System",
+        "labelEn": "Beacon light",
+        "labelSi": "බීකන් ලයිට්"
+      },
+      {
+        "code": "elec.gauges",
+        "section": "Electrical System",
+        "labelEn": "Gauges",
+        "labelSi": "මාපන යන්ත්‍ර (Gauge)"
+      },
+      {
+        "code": "elec.cooling_fan",
+        "section": "Electrical System",
+        "labelEn": "Cooling fan",
+        "labelSi": "කූලින් ෆෑන් එක"
+      },
+      {
+        "code": "ops.foot_brake",
+        "section": "Operating System",
+        "labelEn": "Foot brake condition",
+        "labelSi": "ෆුට් බ්‍රේක් තත්වය"
+      },
+      {
+        "code": "ops.park_brake",
+        "section": "Operating System",
+        "labelEn": "Park brake condition",
+        "labelSi": "පාර්ක් බ්‍රේක් තත්වය"
+      },
+      {
+        "code": "ops.hydraulic_levers",
+        "section": "Operating System",
+        "labelEn": "Hydraulic control levers",
+        "labelSi": "හයිඩ්‍රොලික් පාලන ලීවර"
+      },
+      {
+        "code": "ops.steering",
+        "section": "Operating System",
+        "labelEn": "Steering system",
+        "labelSi": "ස්ටියරින් පද්ධතිය"
+      },
+      {
+        "code": "ops.tyres",
+        "section": "Operating System",
+        "labelEn": "Front / rear tyres condition",
+        "labelSi": "ඉදිරිපස/ පසුපස ටයර්වල තත්වය"
+      },
+      {
+        "code": "ops.rims_nuts",
+        "section": "Operating System",
+        "labelEn": "Rims and wheel nuts condition",
+        "labelSi": "රිම් සහ ඇණ වල තත්වය"
+      },
+      {
+        "code": "ops.engine_oil",
+        "section": "Operating System",
+        "labelEn": "Engine oil level",
+        "labelSi": "එන්ජින් ඔයිල් මට්ටම"
+      },
+      {
+        "code": "ops.radiator_water",
+        "section": "Operating System",
+        "labelEn": "Radiator water level",
+        "labelSi": "රේඩියේටර් වතුර මට්ටම"
+      },
+      {
+        "code": "ops.fan_belt",
+        "section": "Operating System",
+        "labelEn": "Fan belt",
+        "labelSi": "ෆෑන් බෙල්ට් එක"
+      },
+      {
+        "code": "maint.exterior_clean",
+        "section": "Cleaning and Maintenance",
+        "labelEn": "Exterior cleanliness",
+        "labelSi": "පිටත පිරිසිදුබව"
+      },
+      {
+        "code": "maint.air_cleaner",
+        "section": "Cleaning and Maintenance",
+        "labelEn": "Air cleaner",
+        "labelSi": "එයාර් ක්ලීනර්"
+      },
+      {
+        "code": "maint.grease_nipples",
+        "section": "Cleaning and Maintenance",
+        "labelEn": "Grease nipples check",
+        "labelSi": "ග්‍රීස් නිපල් පරීක්ෂා කිරීම"
+      }
+    ]
+  }
+}

@@ -10,7 +10,21 @@ import {
 } from "../../../supabase/functions/_shared/inspections.ts";
 import type { Role } from "../../../supabase/functions/_shared/contracts.ts";
 export type { Header, Answer, Save, Review, Correction, Role };
+export const answerStyle = z.enum(["ok_defect_na", "good_bad_na", "yes_no_na"]);
+export const meterType = z.enum(["km", "hours", "none"]);
+export type AnswerStyle = z.infer<typeof answerStyle>;
+export type MeterType = z.infer<typeof meterType>;
 export const choices = { ok: "OK", defect: "Defect", na: "N/A" } as const;
+export const fuelLabels = ["E (Empty)", "¼", "½", "¾", "F (Full)"] as const;
+export function choiceLabels(style: AnswerStyle = "ok_defect_na", invertPolarity = false) {
+  if (style === "good_bad_na") return { ok: "Good", defect: "Bad", na: "N/A" } as const;
+  if (style === "yes_no_na") {
+    return invertPolarity
+      ? ({ ok: "No (N)", defect: "Yes (Y)", na: "N/A" } as const)
+      : ({ ok: "Yes (Y)", defect: "No (N)", na: "N/A" } as const);
+  }
+  return choices;
+}
 export const defectStatus = z.enum(["open", "under_review", "resolved", "closed"]);
 export const stateNames = {
   open: "Open",
@@ -46,6 +60,8 @@ export const item = z.object({
   required: z.boolean(),
   allowNa: z.boolean(),
   photoRequired: z.boolean(),
+  invertPolarity: z.boolean().default(false),
+  reviewNote: text.nullable().optional(),
   position: z.int(),
 });
 export const record = line.extend({
@@ -53,11 +69,22 @@ export const record = line.extend({
   driverId: id.nullable(),
   driver: text.nullable(),
   mileageKm: z.int().nullable(),
+  shift: z.enum(["day", "night"]).default("day"),
+  meterHours: z.number().nullable().optional(),
+  fuelLevel: z.int().min(0).max(4).nullable().optional(),
+  technicianName: text.nullable().optional(),
   additionalRemarks: text.nullable(),
   attested: z.boolean(),
   version: z.int(),
   updatedAt: text,
-  template: z.object({ version: z.int(), items: z.array(item).min(1).max(100) }),
+  template: z.object({
+    code: text.optional(),
+    title: text.optional(),
+    answerStyle: answerStyle.default("ok_defect_na"),
+    meterType: meterType.default("km"),
+    version: z.int(),
+    items: z.array(item).min(1).max(100),
+  }),
   answers: z.array(z.object({ itemId: id, answer, remarks: text.nullable() })),
   defects: z.array(
     z.object({
@@ -147,6 +174,12 @@ export function problems(
     (!Number.isInteger(header.mileageKm) || header.mileageKm < 0 || header.mileageKm > 2147483647)
   )
     add("Enter whole kilometres or leave the reading blank.", "odometer");
+  if (
+    header.meterHours !== undefined &&
+    header.meterHours !== null &&
+    (!Number.isFinite(header.meterHours) || header.meterHours < 0 || header.meterHours > 9999999.9)
+  )
+    add("Enter valid hour-meter reading or leave it blank.", "meter-hours");
   for (const k of items) {
     const response = answers.find((a) => a.itemId === k.id);
     if (!response && k.required && submit) add("Answer " + k.label, k.id);

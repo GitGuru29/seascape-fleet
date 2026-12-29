@@ -1,5 +1,7 @@
 import { demoMedia, demoEvidence, queueDemo, filesFor } from "../evidence/demo.ts";
 import demo from "../../../docs/demo-road-v1.json" with { type: "json" };
+import forkliftDemo from "../../../docs/demo-forklift-v1.json" with { type: "json" };
+import loaderDemo from "../../../docs/demo-loader-v1.json" with { type: "json" };
 import { colomboDay } from "../../lib/dates.ts";
 import { effective, type Directory } from "../administration/records.ts";
 import { supervisorFleet } from "../administration/demo.ts";
@@ -14,17 +16,73 @@ import {
   type Inspections,
   type Role,
 } from "./model.ts";
-const items = demo.roadChecklist.items.map((item, index) => ({
-  id: "20000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"),
-  code: item.code,
-  section: item.section,
-  label: item.labelEn,
-  labelSi: null,
-  required: true,
-  allowNa: true,
-  photoRequired: false,
-  position: index + 1,
-}));
+const roadTemplate: Inspection["template"] = {
+  code: "demo-road",
+  title: "Daily vehicle checklist",
+  answerStyle: "ok_defect_na",
+  meterType: "km",
+  version: 1,
+  items: demo.roadChecklist.items.map((item, index) => ({
+    id: "20000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"),
+    code: item.code,
+    section: item.section,
+    label: item.labelEn,
+    labelSi: null,
+    required: true,
+    allowNa: true,
+    photoRequired: false,
+    invertPolarity: false,
+    reviewNote: "reviewNote" in item ? item.reviewNote : null,
+    position: index + 1,
+  })),
+};
+const forkliftTemplate: Inspection["template"] = {
+  code: forkliftDemo.checklist.code,
+  title: forkliftDemo.checklist.title,
+  answerStyle: "good_bad_na",
+  meterType: "hours",
+  version: 1,
+  items: forkliftDemo.checklist.items.map((item, index) => ({
+    id: "21000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"),
+    code: item.code,
+    section: item.section,
+    label: item.labelEn,
+    labelSi: item.labelSi,
+    required: true,
+    allowNa: true,
+    photoRequired: false,
+    invertPolarity: false,
+    reviewNote: "reviewNote" in item ? item.reviewNote : null,
+    position: index + 1,
+  })),
+};
+const loaderTemplate: Inspection["template"] = {
+  code: loaderDemo.checklist.code,
+  title: loaderDemo.checklist.title,
+  answerStyle: "yes_no_na",
+  meterType: "hours",
+  version: 1,
+  items: loaderDemo.checklist.items.map((item, index) => ({
+    id: "22000000-0000-4000-8000-" + String(index + 1).padStart(12, "0"),
+    code: item.code,
+    section: item.section,
+    label: item.labelEn,
+    labelSi: item.labelSi,
+    required: true,
+    allowNa: true,
+    photoRequired: false,
+    invertPolarity: "invertPolarity" in item ? Boolean(item.invertPolarity) : false,
+    reviewNote: "reviewNote" in item ? item.reviewNote : null,
+    position: index + 1,
+  })),
+};
+function templateFor(assetType?: string): Inspection["template"] {
+  if (assetType === "forklift") return forkliftTemplate;
+  if (assetType === "loader") return loaderTemplate;
+  return roadTemplate;
+}
+const vehicleKey = (row: Directory["vehicles"][number]) =>
+  row.registration ?? row.serial_no ?? row.fleet_code ?? "Vehicle";
 const day = () => colomboDay(new Date());
 const now = () => new Date().toISOString();
 function fail(reason: string): never {
@@ -42,7 +100,8 @@ function occupied(): never {
     "A submission already exists for this vehicle today.",
   );
 }
-function blank(v: Entry, id: string, siteId: string): Inspection {
+function blank(v: Entry, id: string, siteId: string, assetType?: string): Inspection {
+  const tpl = templateFor(assetType);
   return {
     id,
     vehicleId: v.id,
@@ -53,12 +112,16 @@ function blank(v: Entry, id: string, siteId: string): Inspection {
     supervisor: "Supervisor 01",
     state: "draft",
     version: 1,
-    template: { items, version: 1 },
+    template: tpl,
     answers: [],
     attested: false,
     driver: null,
     driverId: null,
     mileageKm: null,
+    shift: "day",
+    meterHours: null,
+    fuelLevel: null,
+    technicianName: null,
     additionalRemarks: "",
     submittedAt: null,
     reference: null,
@@ -73,16 +136,21 @@ export function sampleStore(data: Directory) {
   const supervisor = data.profiles.find((p) => p.role === "supervisor")!;
   for (const v of supervisorFleet(data)) {
     if (v.status === "Not started") continue;
-    const row = data.vehicles.find((x) => x.registration === v.id)!;
+    const row = data.vehicles.find((x) => vehicleKey(x) === v.id)!;
     const draft = blank(
       { id: row.id, registration: v.id, site: v.site!, answered: 0, status: "Not started" },
       crypto.randomUUID(),
       row.site_id,
+      row.asset_type,
     );
     if (v.status === "Submitted") {
       draft.driverId = data.drivers[0]!.id;
       draft.driver = data.drivers[0]!.display_name;
-      draft.answers = items.map((k) => ({ itemId: k.id, answer: "ok", remarks: "" }));
+      draft.answers = draft.template.items.map((k) => ({
+        itemId: k.id,
+        answer: "ok",
+        remarks: "",
+      }));
       draft.state = "submitted";
       draft.attested = true;
       draft.reference = "SAMPLE-" + v.id;
@@ -191,7 +259,7 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
       if (
         current().role !== "supervisor" ||
         !data.vehicles.some(
-          (row) => row.site_id === siteId && fleet.some((v) => v.id === row.registration),
+          (row) => row.site_id === siteId && fleet.some((v) => v.id === vehicleKey(row)),
         )
       )
         fail("Driver directory unavailable.");
@@ -207,7 +275,8 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
       }
       const entry = today().find((v) => v.id === vehicleId) ?? fail("Vehicle unavailable.");
       if (entry.status === "Submitted") occupied();
-      records.push(blank(entry, id, data.vehicles.find((v) => v.id === vehicleId)!.site_id));
+      const vehicleRow = data.vehicles.find((v) => v.id === vehicleId)!;
+      records.push(blank(entry, id, vehicleRow.site_id, vehicleRow.asset_type));
       return id;
     },
     async save(input) {
@@ -222,9 +291,10 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
           return { draftVersion: i.version, updatedAt: i.updatedAt };
         stale();
       }
+      const tplItems = i.template.items;
       if (
-        body.answers.some((a) => !items.some((k) => k.id === a.itemId)) ||
-        problems(items, body.header, body.answers, false).length
+        body.answers.some((a) => !tplItems.some((k) => k.id === a.itemId)) ||
+        problems(tplItems, body.header, body.answers, false).length
       )
         fail("Check the answers.");
       const driver = drivers(i.siteId).find((d) => d.id === body.header.driverId);
@@ -252,7 +322,7 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
           drivers(i.siteId).find((d) => d.id === i.driverId) ?? fail("Choose an active driver.");
         if (
           problems(
-            items,
+            i.template.items,
             { ...i, additionalRemarks: i.additionalRemarks ?? "" },
             i.answers.map((a) => ({ ...a, remarks: a.remarks ?? "" })),
             true,

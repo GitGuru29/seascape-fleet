@@ -3,7 +3,8 @@ import { useState } from "react";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
-  choices,
+  choiceLabels,
+  fuelLabels,
   message,
   stateNames,
   nextState,
@@ -121,8 +122,22 @@ export function Detail({
             ["Inspection date", i.date],
             ["Supervisor", i.supervisor],
             ["Driver", i.driver],
-            ["Odometer", i.mileageKm === null ? "No reading" : i.mileageKm + " km"],
-            ["Road checklist", "Provisional v" + i.template.version],
+            ...(i.template.meterType === "hours"
+              ? [
+                  ["Shift", (i.shift ?? "day") === "night" ? "Night shift" : "Day shift"],
+                  [
+                    "Actual hours",
+                    i.meterHours === null || i.meterHours === undefined
+                      ? "No reading"
+                      : i.meterHours + " hrs",
+                  ],
+                  ...(i.fuelLevel !== null && i.fuelLevel !== undefined
+                    ? [["Diesel level", fuelLabels[i.fuelLevel]]]
+                    : []),
+                  ...(i.technicianName ? [["Technician", i.technicianName]] : []),
+                ]
+              : [["Odometer", i.mileageKm === null ? "No reading" : i.mileageKm + " km"]]),
+            [i.template.title ?? "Road checklist", "Provisional v" + i.template.version],
             ["Attested", i.attested ? "Yes" : "No"],
             ["Defects", String(i.defects.length)],
           ].map(([name, value]) => (
@@ -162,6 +177,7 @@ export function Detail({
         <div className="review-list">
           {i.template.items.map((k) => {
             const a = i.answers.find((a) => a.itemId === k.id);
+            const labels = choiceLabels(i.template.answerStyle, k.invertPolarity);
             return (
               <div key={k.id}>
                 <span>
@@ -170,7 +186,7 @@ export function Detail({
                   {a?.remarks && <small>{a.remarks}</small>}
                 </span>
                 <strong className={a?.answer === "defect" ? "negative" : ""}>
-                  {a ? choices[a.answer] : "Unanswered"}
+                  {a ? labels[a.answer] : "Unanswered"}
                 </strong>
               </div>
             );

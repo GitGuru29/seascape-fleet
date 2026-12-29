@@ -9,6 +9,29 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      asset_type_templates: {
+        Row: {
+          asset_type: Database["public"]["Enums"]["asset_type"]
+          template_id: string
+        }
+        Insert: {
+          asset_type: Database["public"]["Enums"]["asset_type"]
+          template_id: string
+        }
+        Update: {
+          asset_type?: Database["public"]["Enums"]["asset_type"]
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asset_type_templates_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "checklist_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignments: {
         Row: {
           cancelled_at: string | null
@@ -119,11 +142,13 @@ export type Database = {
         Row: {
           allow_na: boolean
           id: string
+          invert_polarity: boolean
           item_code: string
           label_en: string
           label_si: string | null
           photo_required_on_defect: boolean
           required: boolean
+          review_note: string | null
           section: string
           sort_order: number
           template_id: string
@@ -131,11 +156,13 @@ export type Database = {
         Insert: {
           allow_na?: boolean
           id?: string
+          invert_polarity?: boolean
           item_code: string
           label_en: string
           label_si?: string | null
           photo_required_on_defect?: boolean
           required?: boolean
+          review_note?: string | null
           section: string
           sort_order: number
           template_id: string
@@ -143,11 +170,13 @@ export type Database = {
         Update: {
           allow_na?: boolean
           id?: string
+          invert_polarity?: boolean
           item_code?: string
           label_en?: string
           label_si?: string | null
           photo_required_on_defect?: boolean
           required?: boolean
+          review_note?: string | null
           section?: string
           sort_order?: number
           template_id?: string
@@ -164,28 +193,34 @@ export type Database = {
       }
       checklist_templates: {
         Row: {
+          answer_style: string
           category: string
           code: string
           demo_only: boolean
           id: string
+          meter_type: string
           published_at: string | null
           title: string
           version: number
         }
         Insert: {
+          answer_style?: string
           category: string
           code: string
           demo_only?: boolean
           id?: string
+          meter_type?: string
           published_at?: string | null
           title: string
           version: number
         }
         Update: {
+          answer_style?: string
           category?: string
           code?: string
           demo_only?: boolean
           id?: string
+          meter_type?: string
           published_at?: string | null
           title?: string
           version?: number
@@ -534,10 +569,13 @@ export type Database = {
           draft_version: number
           driver_id: string | null
           driver_name_snapshot: string | null
+          fuel_level: number | null
           id: string
           inspection_date: string
+          meter_hours: number | null
           mileage_km: number | null
           reference: string | null
+          shift: string
           site_id: string
           site_name_snapshot: string
           slot: string
@@ -545,6 +583,7 @@ export type Database = {
           submitted_at: string | null
           supervisor_id: string
           supervisor_name_snapshot: string
+          technician_name: string | null
           template_id: string
           updated_at: string
           vehicle_fleet_code_snapshot: string | null
@@ -558,10 +597,13 @@ export type Database = {
           draft_version?: number
           driver_id?: string | null
           driver_name_snapshot?: string | null
+          fuel_level?: number | null
           id?: string
           inspection_date: string
+          meter_hours?: number | null
           mileage_km?: number | null
           reference?: string | null
+          shift?: string
           site_id: string
           site_name_snapshot: string
           slot?: string
@@ -569,6 +611,7 @@ export type Database = {
           submitted_at?: string | null
           supervisor_id: string
           supervisor_name_snapshot: string
+          technician_name?: string | null
           template_id: string
           updated_at?: string
           vehicle_fleet_code_snapshot?: string | null
@@ -582,10 +625,13 @@ export type Database = {
           draft_version?: number
           driver_id?: string | null
           driver_name_snapshot?: string | null
+          fuel_level?: number | null
           id?: string
           inspection_date?: string
+          meter_hours?: number | null
           mileage_km?: number | null
           reference?: string | null
+          shift?: string
           site_id?: string
           site_name_snapshot?: string
           slot?: string
@@ -593,6 +639,7 @@ export type Database = {
           submitted_at?: string | null
           supervisor_id?: string
           supervisor_name_snapshot?: string
+          technician_name?: string | null
           template_id?: string
           updated_at?: string
           vehicle_fleet_code_snapshot?: string | null

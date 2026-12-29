@@ -11,12 +11,14 @@ import {
   Save as SaveIcon,
 } from "lucide-react";
 import {
-  choices,
+  choiceLabels,
+  fuelLabels,
   InspectionError,
   message,
   problems,
   timestamp,
   type Answer,
+  type AnswerStyle,
   type Header,
   type Inspection,
   type Inspections,
@@ -91,23 +93,28 @@ function DriverPicker({
 function Question({
   item,
   index,
+  answerStyle,
   response,
   change,
   attach,
 }: {
   item: Item;
   index: number;
+  answerStyle: AnswerStyle;
   response: Answer | undefined;
   change: (value: Answer) => void;
   attach: () => void;
 }) {
   const defect = response?.answer === "defect";
+  const labels = choiceLabels(answerStyle, item.invertPolarity);
+  const noteText =
+    item.reviewNote ?? (item.code === "safe.grease_jack" ? "Verify terminology" : null);
   return (
     <fieldset className="question" id={item.id} tabIndex={-1}>
       <legend>
         <span>{String(index).padStart(2, "0")}</span> {item.label}
         {item.labelSi && <small lang="si"> · {item.labelSi}</small>}
-        {item.code === "safe.grease_jack" && <small> · Verify terminology</small>}
+        {noteText && <small> · {noteText}</small>}
       </legend>
       <div className="answers">
         {(["ok", "defect", "na"] as const)
@@ -123,7 +130,7 @@ function Question({
                   change({ itemId: item.id, answer: key, remarks: response?.remarks ?? "" })
                 }
               />
-              <span>{choices[key]}</span>
+              <span>{labels[key]}</span>
             </label>
           ))}
       </div>
@@ -196,14 +203,27 @@ export function Editor({
   const [answers, setAnswers] = useState<Answer[]>(() =>
     record.answers.map((a) => ({ ...a, remarks: a.remarks ?? "" })),
   );
+  const isHours = record.template.meterType === "hours";
+  const isForklift = record.template.code === "demo-forklift";
   const [header, setHeader] = useState<Header>({
     driverId: record.driverId,
     mileageKm: record.mileageKm,
     additionalRemarks: record.additionalRemarks ?? "",
     attested: record.attested,
+    ...(isHours
+      ? {
+          shift: record.shift ?? "day",
+          meterHours: record.meterHours ?? null,
+          fuelLevel: record.fuelLevel ?? null,
+          technicianName: record.technicianName ?? null,
+        }
+      : {}),
   });
   const [driverLabel, setDriverLabel] = useState(record.driver);
   const [km, setKm] = useState(String(record.mileageKm ?? ""));
+  const [hoursInput, setHoursInput] = useState(
+    record.meterHours !== undefined && record.meterHours !== null ? String(record.meterHours) : "",
+  );
   const [dirty, setDirty] = useState(false);
   const [version, setVersion] = useState(record.version);
   const [saved, setSaved] = useState(record.version > 1 ? record.updatedAt : "");
@@ -384,22 +404,92 @@ export function Editor({
                   edit({ driverId });
                 }}
               />
-              <label>
-                Odometer in km (optional)
-                <input
-                  id="odometer"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="Whole kilometres"
-                  value={km}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setKm(v);
-                    edit({ mileageKm: v === "" ? null : /^[0-9]+$/.test(v) ? Number(v) : NaN });
-                  }}
-                />
-              </label>
+              {isHours ? (
+                <>
+                  <label>
+                    Shift
+                    <select
+                      id="shift"
+                      value={header.shift ?? "day"}
+                      onChange={(e) => edit({ shift: e.target.value as "day" | "night" })}
+                    >
+                      <option value="day">Day shift</option>
+                      <option value="night">Night shift</option>
+                    </select>
+                  </label>
+                  <label>
+                    Actual hours (optional)
+                    <input
+                      id="meter-hours"
+                      type="text"
+                      inputMode="decimal"
+                      maxLength={10}
+                      placeholder="e.g. 1250.5"
+                      value={hoursInput}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setHoursInput(v);
+                        edit({
+                          meterHours:
+                            v === "" ? null : /^[0-9]+(?:\.[0-9])?$/.test(v) ? Number(v) : NaN,
+                        });
+                      }}
+                    />
+                  </label>
+                  {isForklift && (
+                    <label>
+                      Diesel level (optional)
+                      <select
+                        id="fuel-level"
+                        value={
+                          header.fuelLevel !== undefined && header.fuelLevel !== null
+                            ? String(header.fuelLevel)
+                            : ""
+                        }
+                        onChange={(e) =>
+                          edit({ fuelLevel: e.target.value === "" ? null : Number(e.target.value) })
+                        }
+                      >
+                        <option value="">Not recorded</option>
+                        {fuelLabels.map((label, idx) => (
+                          <option key={label} value={idx}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    Technician name (optional)
+                    <input
+                      id="technician-name"
+                      type="text"
+                      maxLength={120}
+                      value={header.technicianName ?? ""}
+                      onChange={(e) =>
+                        edit({ technicianName: e.target.value.trim() ? e.target.value : null })
+                      }
+                    />
+                  </label>
+                </>
+              ) : (
+                <label>
+                  Odometer in km (optional)
+                  <input
+                    id="odometer"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="Whole kilometres"
+                    value={km}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setKm(v);
+                      edit({ mileageKm: v === "" ? null : /^[0-9]+$/.test(v) ? Number(v) : NaN });
+                    }}
+                  />
+                </label>
+              )}
             </div>
             {sections.map((sectionName, n) => {
               const group = items.filter((i) => i.section === sectionName);
@@ -427,6 +517,7 @@ export function Editor({
                         key={k.id}
                         index={items.indexOf(k) + 1}
                         item={k}
+                        answerStyle={record.template.answerStyle}
                         response={answers.find((a) => a.itemId === k.id)}
                         change={setChoice}
                         attach={() => {
@@ -456,13 +547,35 @@ export function Editor({
             <h2>Before you submit</h2>
             <p className="intro">Review the entries below. Submitted answers will be locked.</p>
             <p>Driver · {driverLabel || "Not selected"}</p>
-            <p>Odometer · {header.mileageKm === null ? "No reading" : km + " km"}</p>
+            {isHours ? (
+              <>
+                <p>Shift · {(header.shift ?? "day") === "night" ? "Night shift" : "Day shift"}</p>
+                <p>
+                  Actual hours ·{" "}
+                  {header.meterHours === null || header.meterHours === undefined
+                    ? "No reading"
+                    : hoursInput + " hrs"}
+                </p>
+                {isForklift && (
+                  <p>
+                    Diesel level ·{" "}
+                    {header.fuelLevel === null || header.fuelLevel === undefined
+                      ? "Not recorded"
+                      : fuelLabels[header.fuelLevel]}
+                  </p>
+                )}
+                {header.technicianName && <p>Technician · {header.technicianName}</p>}
+              </>
+            ) : (
+              <p>Odometer · {header.mileageKm === null ? "No reading" : km + " km"}</p>
+            )}
             <p>Additional remarks · {header.additionalRemarks || "None"}</p>
             <h3>Evidence</h3>
             <PhotoList api={api} record={record} control={media} />
             <div className="review-list">
               {items.map((k) => {
                 const a = answers.find((a) => a.itemId === k.id);
+                const labels = choiceLabels(record.template.answerStyle, k.invertPolarity);
                 return (
                   <button key={k.id} onClick={() => jump(k.id)}>
                     <span>
@@ -470,7 +583,7 @@ export function Editor({
                       {a?.remarks && <small>{a.remarks}</small>}
                     </span>
                     <strong className={a?.answer === "defect" ? "negative" : ""}>
-                      {a ? choices[a.answer] : "Unanswered"}
+                      {a ? labels[a.answer] : "Unanswered"}
                     </strong>
                   </button>
                 );

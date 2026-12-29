@@ -1,0 +1,106 @@
+{
+  "demoOnly": true,
+  "productionApproved": false,
+  "checklist": {
+    "code": "demo-loader",
+    "version": 1,
+    "category": "loader",
+    "title": "Loader / Excavator / Dump truck checklist",
+    "answerStyle": "yes_no_na",
+    "meterType": "hours",
+    "choices": [
+      "Yes (Y)",
+      "No (N)",
+      "N/A"
+    ],
+    "defaultAnswer": null,
+    "items": [
+      {
+        "code": "eq.operator_trained",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Is the machine operator trained?",
+        "labelSi": "යන්ත්‍ර ක්‍රියාකරු පුහුණුව ලබා තිබේද"
+      },
+      {
+        "code": "eq.seat_belt",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Seat condition (seat belt)",
+        "labelSi": "ආසනයේ තත්වය (ආසන පටි)"
+      },
+      {
+        "code": "eq.tyres",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Tyre condition is good",
+        "labelSi": "ටයර් තත්වය හොඳයි"
+      },
+      {
+        "code": "eq.hand_brake",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Hand brake works",
+        "labelSi": "හෑන්ඩ් බ්‍රේක් ක්‍රියා කරයි"
+      },
+      {
+        "code": "eq.emergency_stop",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Emergency stop works (if fitted)",
+        "labelSi": "හදිසි නැවතුම ක්‍රියාකාරීද (තිබේනම්)"
+      },
+      {
+        "code": "eq.general_condition",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "General condition is good",
+        "labelSi": "සාමාන්‍ය තත්වය හොඳින් තිබේද"
+      },
+      {
+        "code": "eq.warning_signals",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Warning signals work",
+        "labelSi": "අවධානම් සංඥා ක්‍රියා කරයිද"
+      },
+      {
+        "code": "eq.no_leaks",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "No oil or water leaks",
+        "labelSi": "ඔයිල් හෝ ජල කාන්දු නොතිබේද"
+      },
+      {
+        "code": "eq.unusual_noises",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Are there any unusual noises?",
+        "labelSi": "අමුතු ශබ්ද තිබේද",
+        "invertPolarity": true,
+        "reviewNote": "Defect if Yes"
+      },
+      {
+        "code": "eq.side_mirrors",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Side mirrors",
+        "labelSi": "පැති කණ්ණාඩි"
+      },
+      {
+        "code": "eq.lights",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Lights work",
+        "labelSi": "ලයිට් ක්‍රියා කරයි"
+      },
+      {
+        "code": "eq.brake_lights",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Brake lights present",
+        "labelSi": "බ්‍රේක් ලයිට් තිබේද"
+      },
+      {
+        "code": "eq.rear_door",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "Rear door closes properly",
+        "labelSi": "පසුපස දොර හොඳින් වැසේද"
+      },
+      {
+        "code": "eq.safety_kit",
+        "section": "Heavy Equipment Safety",
+        "labelEn": "First aid box, warning triangle & fire extinguisher (if required)",
+        "labelSi": "ප්‍රථමාධාර පෙට්ටිය වාහන ත්‍රිකෝණය ගිනි නිවනය (අවශ්‍ය නම්)"
+      }
+    ]
+  }
+}

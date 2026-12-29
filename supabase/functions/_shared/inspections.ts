@@ -4,11 +4,16 @@ const revision = z.int().positive().max(2147483647);
 const text = z.string().trim().min(1).max(2000);
 const code = z.string().trim().min(1).max(120);
 export const answer = z.enum(["ok", "defect", "na"]);
+export const shift = z.enum(["day", "night"]);
 export const header = z.strictObject({
   driverId: uuid.nullable(),
   mileageKm: z.int().min(0).max(2147483647).nullable(),
   additionalRemarks: z.string().trim().max(4000),
   attested: z.boolean(),
+  shift: shift.optional(),
+  meterHours: z.number().min(0).max(9999999.9).nullable().optional(),
+  fuelLevel: z.int().min(0).max(4).nullable().optional(),
+  technicianName: z.string().trim().max(120).nullable().optional(),
 });
 export const response = z.strictObject({
   itemId: uuid,

@@ -172,31 +172,6 @@ All company decisions remain open. These choices apply to local testing and revi
   only role permitted to requeue dead or retry jobs. Capacity meters show 70/85/95% thresholds
   against free-tier reference limits with no automatic upgrades or deletions.
 
-## 29 December 2026 · Phase 5 engineering decisions
-
-All company decisions remain open. These choices apply to local testing and review only.
-
-- **A02 and A09 (schedule snapshots)**. An explicit `schedule_days` header distinguishes an
-  operating day, weekend, holiday or exempt day from an unconfigured date. When no header exists for
-  a site-day, the dashboard reports submitted inspections only and shows no compliance ratio. Past
-  schedule rows and snapshots are locked against updates and deletes by trigger. Provisional
-  schedule capture stays behind `private.demo_enabled()` and requires senior or admin role.
-- **A08 and A17 (defect queue)**. The executive defect view lists submitted-inspection defects
-  through RLS-scoped reads and reuses the existing append-only transition endpoint
-  (`Open → Under
-  review → Resolved → Closed`). No vehicle fitness certification is inferred from
-  submitted checks.
-- **A14 and A15 (CSV exports and health)**. CSV exports use RFC 4180 quoting with leading formula
-  trigger neutralization (`=`, `+`, `-`, `@`, tab, CR, LF, including after whitespace, BOM, NBSP or
-  zero-width space), cap date spans at 93 days and rows at 1,000, report truncation explicitly and
-  log each export in `audit_logs` (`report.export`).
-- **A16 and A18 (audit and capacity)**. `audit_logs` and `sync_jobs` remain closed to direct client
-  reads. The admin-only `audit-log` endpoint redacts sensitive keys and secret/email patterns in
-  both PostgreSQL and Edge code. `integration-health` gives seniors a read-only count/storage
-  summary without job IDs or workbook periods, while administrators see retryable jobs and are the
-  only role permitted to requeue dead or retry jobs. Capacity meters show 70/85/95% thresholds
-  against free-tier reference limits with no automatic upgrades or deletions.
-
 ## 29 December 2026 · Phase 6 engineering decisions
 
 All company decisions remain open. Production remains NO-GO.
@@ -297,3 +272,43 @@ deployment, or secret was created or modified.
   `vite.config.ts` exports `applySupabaseCsp` and rewrites `dist/_headers` during production builds
   only when `productionConfig` succeeds, emitting strictly
   `connect-src 'self' https://<project>.supabase.co;`.
+
+## 29 December 2026 · Remote fleet importer mode and redacted client confirmations
+
+No real plate numbers, serial numbers, handwritten identifiers, employee names, signatures or client
+form images were added to Git.
+
+- **Remote HTTPS apply mode (`scripts/fleet/import-assets.mjs`)**. Keeps local apply strictly on
+  `http://127.0.0.1:54321` by default. Adds `--remote --confirm-host=<project>.supabase.co`
+  requiring exact Supabase HTTPS origin, public publishable/anon key, an Administrator session token
+  (rejecting `service_role` tokens) and an outside-Git CSV path (`--allow-temp` blocked with
+  `--remote`). Reports created vs. replayed site and vehicle counts.
+- **Redacted site & fleet clarifications (WhatsApp reference `2026-12-29`)**.
+  - Pending Homagama truck plate was supplied outside Git (to be entered in the private CSV only).
+  - Homagama confirmed as a new operation/site.
+  - Galle tippers and Platizer forklifts confirmed as **two separate sites**.
+  - Kurunegala prime movers and trailers confirmed as **one combined site**.
+- **Redacted checklist forms received (pending approval before production publication)**.
+  - Forklift Daily Check List photo (31 items across 4 sections; Day/Night shifts; Operator +
+    Technician columns; actual hour meter and diesel gauge instead of km odometer).
+  - Loader/Excavator/Dump truck sheet photo (14 items, `Y / N / N/A`; item #9 unusual noises is
+    reverse-polarity where `N` means OK and `Y` means defect).
+  - S-Lon Daily Vehicle Check List PDF (27-item road form; Sinhala glyph layer blank in PDF render).
+  - Still pending: duplicate Loader row confirmation, Trailer checklist (15 units), confirmation of
+    ambiguous Forklift/Road wording and Sinhala labels, employee list, and A02–A18 rules.
+
+## 29 December 2026 · Provisional Forklift and Loader checklists added (`0009`)
+
+Approved for local provisional/demo use only (`demo_only = true`); production publication still
+requires Seascape's written sign-off under Section 2. Duplicate uploads (second Loader photo and
+duplicate S-Lon road sheet) were deduplicated rather than seeded twice.
+
+- **Separate asset-type binding (`public.asset_type_templates`)**. Preserves `vehicles.category`
+  (`road`, `trailer`, `equipment`) while binding `forklift` → `demo-forklift` v1 (31 items) and
+  `loader` → `demo-loader` v1 (14 items). Trailers (`15` units) and `other` remain blocked until
+  verified blank forms are supplied.
+- **Inverted polarity and equipment headers**. Canonical `inspection_responses.answer` stays
+  `ok | defect | na` so defect queues, sync and reports remain consistent;
+  `checklist_items.invert_polarity` displays `No (N)` as OK and `Yes (Y)` as Defect on Loader item
+  #9 (_unusual noises_). Added optional `shift` (`day` / `night`), `meter_hours`, `fuel_level` (0–4)
+  and `technician_name` on `inspections`.

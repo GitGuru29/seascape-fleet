@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sampleDirectory } from "../../src/features/administration/demo.ts";
 import { sampleInspections, sampleStore } from "../../src/features/inspections/demo.ts";
-import { record, problems, type Save } from "../../src/features/inspections/model.ts";
+import { choiceLabels, record, problems, type Save } from "../../src/features/inspections/model.ts";
+import { changeDemo } from "../../src/features/administration/demo.ts";
+import { colomboDay } from "../../src/lib/dates.ts";
 import { save, correct, publish } from "../../supabase/functions/_shared/inspections.ts";
 import { remoteInspections } from "../../src/features/inspections/remote.ts";
 
@@ -201,4 +203,100 @@ test("REST reads use bounded queries and history, saved data and receipt are par
   assert.equal(rows[0]?.state, "submitted");
   assert.ok(calls.at(-1)?.includes("&offset=50&"));
   assert.ok(calls.at(-1)?.includes("%26ORDER%3DDESC"));
+});
+
+test("forklift and loader provisional checklists bind by asset type with inverted polarity support", async () => {
+  const today = colomboDay(new Date());
+  const baseData = sampleDirectory();
+  const admin = baseData.profiles.find((p) => p.role === "admin")!;
+  const supervisor = baseData.profiles.find((p) => p.role === "supervisor")!;
+  const siteId = baseData.sites[0]!.id;
+  const dates = { active: true, activeFrom: today, activeUntil: null };
+  let data = changeDemo(baseData, admin, {
+    idempotencyKey: uuid(),
+    action: "create",
+    entity: "vehicles",
+    data: {
+      ...dates,
+      siteId,
+      registration: null,
+      fleetCode: "SYN-F-99",
+      serialNo: "SER-9999",
+      yearOfManufacture: 2025,
+      assetType: "forklift",
+      identifierStatus: "serial_only",
+    },
+  });
+  const forkliftRow = data.vehicles.find((v) => v.fleet_code === "SYN-F-99")!;
+  data = changeDemo(data, admin, {
+    idempotencyKey: uuid(),
+    action: "create",
+    entity: "vehicles",
+    data: {
+      ...dates,
+      siteId,
+      registration: "SYN-LD-99",
+      fleetCode: "SYN-L-99",
+      yearOfManufacture: 2024,
+      assetType: "loader",
+      identifierStatus: "verified",
+    },
+  });
+  const loaderRow = data.vehicles.find((v) => v.fleet_code === "SYN-L-99")!;
+  for (const vehicleId of [forkliftRow.id, loaderRow.id]) {
+    data = changeDemo(data, admin, {
+      idempotencyKey: uuid(),
+      action: "create",
+      entity: "assignments",
+      data: { vehicleId, supervisorId: supervisor.id, validFrom: today, validUntil: null },
+    });
+  }
+
+  const store = sampleStore(data);
+  const { api } = sampleInspections(data, store, "supervisor");
+  const flDraftId = await api.create(forkliftRow.id, uuid());
+  const flDraft = await api.detail(flDraftId);
+  assert.equal(flDraft.template.items.length, 31);
+  assert.equal(flDraft.template.answerStyle, "good_bad_na");
+  assert.equal(flDraft.template.meterType, "hours");
+  assert.deepEqual(choiceLabels("good_bad_na"), { ok: "Good", defect: "Bad", na: "N/A" });
+  await api.save({
+    id: flDraftId,
+    expectedVersion: 1,
+    header: {
+      driverId: data.drivers[0]!.id,
+      mileageKm: null,
+      additionalRemarks: "",
+      attested: true,
+      shift: "night",
+      meterHours: 245.5,
+      fuelLevel: 3,
+      technicianName: "Tech Demo",
+    },
+    answers: flDraft.template.items.map((k) => ({ itemId: k.id, answer: "ok", remarks: "" })),
+  });
+  const flReceipt = await api.submit(flDraftId, 2);
+  assert.ok(flReceipt.reference);
+  const flSaved = await api.detail(flDraftId);
+  assert.equal(flSaved.shift, "night");
+  assert.equal(flSaved.meterHours, 245.5);
+  assert.equal(flSaved.fuelLevel, 3);
+  assert.equal(flSaved.technicianName, "Tech Demo");
+
+  const ldDraftId = await api.create(loaderRow.id, uuid());
+  const ldDraft = await api.detail(ldDraftId);
+  assert.equal(ldDraft.template.items.length, 14);
+  assert.equal(ldDraft.template.answerStyle, "yes_no_na");
+  const noiseItem = ldDraft.template.items.find((k) => k.code === "eq.unusual_noises")!;
+  assert.equal(noiseItem.invertPolarity, true);
+  assert.deepEqual(choiceLabels("yes_no_na", false), {
+    ok: "Yes (Y)",
+    defect: "No (N)",
+    na: "N/A",
+  });
+  assert.deepEqual(choiceLabels("yes_no_na", true), {
+    ok: "No (N)",
+    defect: "Yes (Y)",
+    na: "N/A",
+  });
 });

@@ -28,8 +28,8 @@ execFileSync(
   ],
   {
     input:
-      "begin; select private.install_road_demo(); insert into private.integration_mode values ('mock') on conflict(mode) do nothing; commit;\n",
+      "begin; select private.install_road_demo(); select private.install_equipment_demos(); insert into private.integration_mode values ('mock') on conflict(mode) do nothing; commit;\n",
     stdio: ["pipe", "ignore", "inherit"],
   },
 );
-console.log("Provisional road checklist enabled in the local database.");
+console.log("Provisional road, forklift and loader checklists enabled in the local database.");

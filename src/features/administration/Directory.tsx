@@ -365,10 +365,16 @@ function Editor({
                     defaultValue={vehicleRow?.year_of_manufacture ?? ""}
                   />
                 </label>
-                {["trailer", "forklift", "loader", "other"].includes(selectedAssetType) && (
+                {["trailer", "other"].includes(selectedAssetType) && (
                   <p>
                     Registered in fleet directory. Daily inspections stay disabled until an approved
                     checklist is published for this asset type.
+                  </p>
+                )}
+                {["forklift", "loader"].includes(selectedAssetType) && (
+                  <p>
+                    Uses the provisional {selectedAssetType} checklist in local demo mode (awaiting
+                    company sign-off for production).
                   </p>
                 )}
               </>
@@ -453,7 +459,13 @@ function Editor({
                       <select name="vehicleId" defaultValue="" required>
                         <option value="">Select vehicle</option>
                         {data.vehicles
-                          .filter((v) => v.active && v.category === "road")
+                          .filter(
+                            (v) =>
+                              v.active &&
+                              ["tipper", "prime_mover", "truck", "forklift", "loader"].includes(
+                                v.asset_type ?? (v.category === "road" ? "truck" : "other"),
+                              ),
+                          )
                           .map((v) => (
                             <option key={v.id} value={v.id}>
                               {vehicleLabel(v)}
