@@ -79,6 +79,44 @@ test("default production bundle excludes operational templates, demo records and
   );
 });
 
+test("configured production bundle unlocks Auth, rewrites dist/_headers CSP, and excludes demo data", async () => {
+  const { readFileSync } = await import("node:fs");
+  const prevUrl = process.env.VITE_SUPABASE_URL;
+  const prevKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  process.env.VITE_SUPABASE_URL = "https://synthetic-test.supabase.co";
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_synthetic_test";
+  try {
+    const outDir = "test-results/prod-unlocked";
+    const result = await build({
+      mode: "production",
+      logLevel: "error",
+      build: { outDir, emptyOutDir: true },
+    });
+    const scripts = result.output
+      .filter((f) => f.type === "chunk")
+      .map((f) => f.code)
+      .join("\n");
+    assert.match(scripts, /synthetic-test\.supabase\.co/);
+    assert.match(scripts, /Email or Employee ID/);
+    assert.doesNotMatch(
+      scripts,
+      /DEMO-00|Grease Jack|Preview workspace|GOOGLE_REFRESH_TOKEN|SERVICE_ROLE_KEY|sb_secret_/,
+    );
+    const headers = readFileSync(outDir + "/_headers", "utf8");
+    const headerValues = headers
+      .split("\n")
+      .filter((line) => line.startsWith("  "))
+      .join("\n");
+    assert.ok(headers.includes("connect-src 'self' https://synthetic-test.supabase.co;"));
+    assert.doesNotMatch(headerValues, /\*|unsafe-inline|unsafe-eval/);
+  } finally {
+    if (prevUrl === undefined) delete process.env.VITE_SUPABASE_URL;
+    else process.env.VITE_SUPABASE_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    else process.env.VITE_SUPABASE_PUBLISHABLE_KEY = prevKey;
+  }
+});
+
 test("admin preview is editable while the executive workspace is read-only for fleet and accounts", () => {
   const admin = render("/admin/users");
   assert.match(admin, /Add <!-- -->account|Add account/);

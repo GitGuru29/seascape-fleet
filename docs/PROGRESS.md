@@ -477,3 +477,35 @@ Auth SDK wiring) before authorizing Phase 7 deployment.
 | `npm run db:demo`, `npm run test:local` and `npm run sync:local`    | Passed live (7.06s), incl. dual & ID-only sign-in + password change; sync `{ done: 3, dead: 0 }`. |
 | `npm run check:discovery`                                           | Passed (9 files formatted, lint/typecheck OK, **3/3** Deno discovery tests).                      |
 | `npm run test:e2e`, interactive `dev:pilot` browser refresh, Google | Not run here (headless Chrome sandbox issue; real Google sandbox and UAT still require sign-off). |
+
+## Production Auth client wiring (Phase 7 prep) · 29 December 2026
+
+**Implemented and verified locally with synthetic build config.** Production remains NO-GO pending
+company approvals, real cloud setup and owner authorization.
+
+### Changes
+
+- Installed exact-pinned `@supabase/auth-js@2.90.1` in `package.json` and `package-lock.json`.
+- Created shared `src/features/auth/client.ts` (dual Email / Employee ID login, persisted session
+  via `seascape.fleet.auth`, no direct browser storage APIs in `src/`).
+- Added `isPublicKey` and `productionConfig` in `src/features/auth/provider.ts` (keeps `localConfig`
+  strictly loopback; production accepts only exact `https://<project>.supabase.co` origins with
+  `sb_publishable_*` or `anon` keys).
+- Wired `src/main.tsx` to load `./features/auth/client` + `./features/auth/Pilot` for both
+  `dev:pilot` (no Deno pre-bundle needed) and validly configured production builds while keeping
+  unconfigured builds locked at `<AuthLayout />` (`"Sign-in is unavailable"`).
+- Added `applySupabaseCsp` and `securityHeadersPlugin` in `vite.config.ts` so `public/_headers`
+  stays `connect-src 'self';` in Git and `dist/_headers` allows only the exact approved Supabase
+  origin when building with valid production config.
+- Updated `package.json` (`dev:pilot`), `.env.example`, `README.md`, `docs/OPERATIONS.md`,
+  `docs/DECISIONS.md`, `tests/unit/edge.test.ts` and `tests/unit/render.test.mjs`.
+
+### Verification
+
+| Command or inspection                                               | Observed result                                                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `npm install --save-exact @supabase/auth-js@2.90.1`                 | Added 2 packages cleanly (`@supabase/auth-js@2.90.1`, `tslib`).                             |
+| `npm run format`, `npm run check`, `npm run build:demo`             | Passed (0 warnings/errors, **81/81** Node tests, `tsc --noEmit`, prod + demo builds).       |
+| `npm run check:discovery`                                           | Passed (9 files formatted, lint/typecheck OK, **3/3** Deno discovery tests).                |
+| `npm run check:edge`, `npm run db:test`, `npm run test:local`       | Not re-run here (no SQL, Edge Function or migration files changed).                         |
+| `npm run test:e2e`, live cloud project, Google sandbox, real deploy | Not run (headless Chrome sandbox issue; no cloud resources or deployments were authorized). |

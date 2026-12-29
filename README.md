@@ -107,9 +107,11 @@ synthetic identities and throwaway credentials throughout. Run the following aft
    `.env.local` with the loopback URL and local anonymous key only if the file is absent. For an
    existing file, check the two public values against `.env.example`. Never put a service key in
    Vite.
-5. Stop any demo server on port 5173. Run `npm run dev:pilot` to bundle the pinned Supabase Auth
-   client and open [local sign-in](http://127.0.0.1:5173/login). Change the temporary credential,
-   then sign in again. Reloading clears the in-memory session.
+5. Stop any demo server on port 5173. Run `npm run dev:pilot` (Vite now bundles `@supabase/auth-js`
+   directly) and open [local sign-in](http://127.0.0.1:5173/login). Sign in with either the
+   generated email or Employee ID, change the temporary credential, and sign in again. Sessions
+   persist across browser refreshes. Production builds (`npm run build`) stay locked unless
+   configured with an approved `https://<project>.supabase.co` URL and publishable/anon key.
 6. Try the **Fleet** and **Users** screens. Account creation and reset return a temporary credential
    once. If a response is lost, check the account and use a fresh administrator reset after
    verifying the identity. An interrupted credential change can leave a two-minute lock before

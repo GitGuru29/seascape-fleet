@@ -1,5 +1,4 @@
-import type { Connect } from "./features/auth/provider";
-import { localConfig } from "./features/auth/provider";
+import { localConfig, productionConfig } from "./features/auth/provider";
 import { StrictMode } from "react";
 import { createBrowserRouter, createHashRouter, RouterProvider } from "react-router-dom";
 import { createRoot } from "react-dom/client";
@@ -14,6 +13,9 @@ import "./styles/reporting.css";
 import { AuthLayout } from "./layouts/AuthLayout";
 
 const root = createRoot(document.getElementById("root")!);
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
 if (import.meta.env.MODE === "demo") {
   const { DemoApp } = await import("./app/DemoApp");
   const makeRouter = location.protocol === "file:" ? createHashRouter : createBrowserRouter;
@@ -24,14 +26,12 @@ if (import.meta.env.MODE === "demo") {
     </StrictMode>,
   );
 } else if (import.meta.env.DEV && import.meta.env.MODE === "pilot") {
-  const config = localConfig(
-    import.meta.env.VITE_SUPABASE_URL,
-    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-  );
+  const config = localConfig(supabaseUrl, supabaseKey);
   if (config) {
-    const sdk = "/.local-sdk/auth.js";
-    const { connect }: { connect: Connect } = await import(/* @vite-ignore */ sdk);
-    const { Pilot } = await import("./features/auth/Pilot");
+    const [{ connect }, { Pilot }] = await Promise.all([
+      import("./features/auth/client"),
+      import("./features/auth/Pilot"),
+    ]);
     root.render(
       <StrictMode>
         <RouterProvider
@@ -44,14 +44,35 @@ if (import.meta.env.MODE === "demo") {
         />
       </StrictMode>,
     );
-  } else
+  } else {
     root.render(
       <main className="empty">Set the local Supabase URL and public key in .env.local.</main>,
     );
+  }
 } else {
-  root.render(
-    <StrictMode>
-      <AuthLayout />
-    </StrictMode>,
-  );
+  const config = productionConfig(supabaseUrl, supabaseKey);
+  if (config) {
+    const [{ connect }, { Pilot }] = await Promise.all([
+      import("./features/auth/client"),
+      import("./features/auth/Pilot"),
+    ]);
+    root.render(
+      <StrictMode>
+        <RouterProvider
+          router={createBrowserRouter([
+            {
+              path: "*",
+              element: <Pilot auth={connect(config.url, config.key)} config={config} />,
+            },
+          ])}
+        />
+      </StrictMode>,
+    );
+  } else {
+    root.render(
+      <StrictMode>
+        <AuthLayout />
+      </StrictMode>,
+    );
+  }
 }

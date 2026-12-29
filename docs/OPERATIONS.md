@@ -79,8 +79,12 @@ p95 timings on target phones and 4G must be measured separately during UAT.
   `getUserMedia`), keeping `camera=()` is deliberate unless live camera streaming is introduced
   later.
 - [public/_redirects](../public/_redirects) provides SPA fallback (`/* /index.html 200`).
-- **Before enabling any production origin**, update `connect-src` in `public/_headers` to include
-  only the exact approved `https://<project>.supabase.co` origin and configure matching exact
+- **Before enabling any production origin**, supply only the exact approved
+  `VITE_SUPABASE_URL=https://<project>.supabase.co` and public `VITE_SUPABASE_PUBLISHABLE_KEY`
+  during `npm run build`. `vite.config.ts` validates the origin and public key and automatically
+  updates `dist/_headers` from `connect-src 'self';` to
+  `connect-src 'self' https://<project>.supabase.co;` (keeping `public/_headers` strictly `'self'`).
+  Unconfigured or invalid builds stay locked at `"Sign-in is unavailable"`. Configure matching exact
   origins in Edge Function `ALLOWED_ORIGINS` (never `*` or `null`). Verify headers and CORS
   preflight against the deployed preview.
 

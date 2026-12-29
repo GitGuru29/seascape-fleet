@@ -279,20 +279,21 @@ Approved by project owner (reference: conversation request `2026-12-29`).
   `sync-worker`) performing CORS origin checks, strict schema validation, IP/code rate limiting, and
   uniform `401 INVALID_CREDENTIALS` responses without leaking emails.
 
-## 29 December 2026 · Owner decision: Session persistence and dual Email / Employee ID login
+## 29 December 2026 · Production Auth client wiring (Phase 7 prep)
 
-Approved by project owner (reference: conversation request `2026-12-29`).
+Approved by project owner (reference: conversation request `2026-12-29`). No cloud project,
+deployment, or secret was created or modified.
 
-- **Persist sessions across refresh**. `scripts/local-auth.ts` enables `persistSession: true` with
-  storage key `seascape.fleet.auth` (keeping `src/` free of direct browser storage APIs for T30).
-  `Pilot.tsx` restores an active session on mount before redirecting so refreshing on any deep
-  route keeps the user signed in on that page.
-- **Dual Email and Employee ID sign-in (`0008_dual_login_and_session.sql`)**. Added nullable,
-  normalized, unique `public.profiles.employee_code` (with explicit column-level `select` grant to
-  `authenticated`), `private.login_limits` pre-auth rate limiting (30/min per IP hash, 8/min per
-  code), and service-only `public.resolve_employee_login`. Accounts may have an email, an Employee
-  ID, or both; email-less accounts receive a non-routable `@auth.seascape.invalid` Auth identity
-  managed strictly server-side, and `admin_change_scope` prevents clearing `employee_code` on them.
-- **`sign-in` Edge Function**. Unauthenticated gateway (`verify_jwt = false`, total 2 with
-  `sync-worker`) performing CORS origin checks, strict schema validation, IP/code rate limiting,
-  and uniform `401 INVALID_CREDENTIALS` responses without leaking emails.
+- **Bundled Auth SDK**. Installed exact-pinned `@supabase/auth-js@2.90.1` in `package.json` and
+  created shared `src/features/auth/client.ts` used by both `dev:pilot` and configured production
+  builds (`src/main.tsx`). Removed the Deno pre-bundle step from `dev:pilot` (legacy
+  `scripts/local-auth.ts` kept untouched).
+- **Fail-closed production config**. Added `productionConfig(url, key)` in
+  `src/features/auth/provider.ts` accepting only `https://<project>.supabase.co` base origins with
+  `sb_publishable_*` or `anon` JWT keys (rejecting `http:`, loopback, ports, paths, query/hash,
+  credentials, subdomains, `service_role`, and `sb_secret_`). Unconfigured builds remain locked on
+  `"Sign-in is unavailable"` and exclude demo records.
+- **Build-time CSP update**. `public/_headers` stays strictly `connect-src 'self';` in Git.
+  `vite.config.ts` exports `applySupabaseCsp` and rewrites `dist/_headers` during production builds
+  only when `productionConfig` succeeds, emitting strictly
+  `connect-src 'self' https://<project>.supabase.co;`.

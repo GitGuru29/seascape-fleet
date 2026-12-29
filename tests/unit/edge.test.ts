@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handler, type Operation } from "../../supabase/functions/_shared/handler.ts";
 import { accounts, fleet, password } from "../../supabase/functions/_shared/contracts.ts";
-import { localConfig } from "../../src/features/auth/provider.ts";
+import { localConfig, productionConfig } from "../../src/features/auth/provider.ts";
+import { applySupabaseCsp } from "../../vite.config.ts";
 
 const id = () => crypto.randomUUID();
 const actor = id(),
@@ -215,10 +216,62 @@ test("fleet endpoint rechecks service errors and sanitizes conflicts", async () 
 test("pilot configuration accepts only local URLs and public keys", () => {
   assert.equal(localConfig("https://example.invalid", "sb_publishable_example"), null);
   assert.equal(localConfig(config.url, config.service), null);
+  assert.equal(localConfig(config.url, "sb_secret_not_public"), null);
+  assert.equal(localConfig(config.url, "sb_publishable_"), null);
   assert.deepEqual(localConfig(config.url, "sb_publishable_example"), {
     url: config.url,
     key: "sb_publishable_example",
   });
+});
+
+test("production configuration and CSP allow only an exact approved Supabase HTTPS origin", () => {
+  const anonJwt = ["hdr", btoa(JSON.stringify({ role: "anon" })), "sig"].join(".");
+  const serviceJwt = ["hdr", btoa(JSON.stringify({ role: "service_role" })), "sig"].join(".");
+  assert.deepEqual(productionConfig("https://Abc-123.supabase.co/", "sb_publishable_public"), {
+    url: "https://abc-123.supabase.co",
+    key: "sb_publishable_public",
+  });
+  assert.deepEqual(productionConfig("https://abc-123.supabase.co", anonJwt), {
+    url: "https://abc-123.supabase.co",
+    key: anonJwt,
+  });
+  for (const badUrl of [
+    undefined,
+    "",
+    "http://abc-123.supabase.co",
+    "http://127.0.0.1:54321",
+    "https://example.invalid",
+    "https://evil.abc-123.supabase.co",
+    "https://supabase.co",
+    "https://-bad.supabase.co",
+    "https://abc-123.supabase.co:8443",
+    "https://abc-123.supabase.co/rest/v1",
+    "https://abc-123.supabase.co?x=1",
+    "https://abc-123.supabase.co#frag",
+    "https://user:pass@abc-123.supabase.co",
+  ]) {
+    assert.equal(productionConfig(badUrl, "sb_publishable_public"), null, String(badUrl));
+  }
+  for (const badKey of [undefined, "", "sb_publishable_", "sb_secret_abc", serviceJwt]) {
+    assert.equal(productionConfig("https://abc-123.supabase.co", badKey), null, String(badKey));
+  }
+  const baseHeaders =
+    "  Content-Security-Policy: default-src 'none'; connect-src 'self'; base-uri 'none'\n";
+  assert.equal(applySupabaseCsp(baseHeaders, null), baseHeaders);
+  const updated = applySupabaseCsp(baseHeaders, {
+    url: "https://abc-123.supabase.co",
+    key: "sb_publishable_public",
+  });
+  assert.equal(
+    updated,
+    "  Content-Security-Policy: default-src 'none'; connect-src 'self' https://abc-123.supabase.co; base-uri 'none'\n",
+  );
+  assert.throws(() =>
+    applySupabaseCsp("connect-src *;", {
+      url: "https://abc-123.supabase.co",
+      key: "sb_publishable_public",
+    }),
+  );
 });
 
 test("inspection endpoints verify actor, preserve draft conflict codes and support PATCH", async () => {
