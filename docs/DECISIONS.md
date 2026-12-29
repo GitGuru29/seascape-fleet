@@ -182,15 +182,54 @@ All company decisions remain open. These choices apply to local testing and revi
   schedule rows and snapshots are locked against updates and deletes by trigger. Provisional
   schedule capture stays behind `private.demo_enabled()` and requires senior or admin role.
 - **A08 and A17 (defect queue)**. The executive defect view lists submitted-inspection defects
-  through RLS-scoped reads and reuses the existing append-only transition endpoint (`Open → Under
-  review → Resolved → Closed`). No vehicle fitness certification is inferred from submitted checks.
+  through RLS-scoped reads and reuses the existing append-only transition endpoint
+  (`Open → Under
+  review → Resolved → Closed`). No vehicle fitness certification is inferred from
+  submitted checks.
 - **A14 and A15 (CSV exports and health)**. CSV exports use RFC 4180 quoting with leading formula
   trigger neutralization (`=`, `+`, `-`, `@`, tab, CR, LF, including after whitespace, BOM, NBSP or
   zero-width space), cap date spans at 93 days and rows at 1,000, report truncation explicitly and
   log each export in `audit_logs` (`report.export`).
-- **A16 and A18 (audit and capacity)**. `audit_logs` and `sync_jobs` remain closed to direct
-  client reads. The admin-only `audit-log` endpoint redacts sensitive keys and secret/email patterns
-  in both PostgreSQL and Edge code. `integration-health` gives seniors a read-only count/storage
+- **A16 and A18 (audit and capacity)**. `audit_logs` and `sync_jobs` remain closed to direct client
+  reads. The admin-only `audit-log` endpoint redacts sensitive keys and secret/email patterns in
+  both PostgreSQL and Edge code. `integration-health` gives seniors a read-only count/storage
   summary without job IDs or workbook periods, while administrators see retryable jobs and are the
-  only role permitted to requeue dead or retry jobs. Capacity meters show 70/85/95% thresholds against
-  free-tier reference limits with no automatic upgrades or deletions.
+  only role permitted to requeue dead or retry jobs. Capacity meters show 70/85/95% thresholds
+  against free-tier reference limits with no automatic upgrades or deletions.
+
+## 29 December 2026 · Phase 6 engineering decisions
+
+All company decisions remain open. Production remains NO-GO.
+
+- **T30 (camera Permissions-Policy)**. Keep
+  `Permissions-Policy: camera=(), geolocation=(),
+microphone=()` in `public/_headers`. Photo
+  attachment uses standard `<input type="file">` with optional `capture="environment"` (OS picker,
+  not `getUserMedia`). Update `connect-src` in `public/_headers` only to the exact approved
+  `https://<project>.supabase.co` origin during owner-authorized deployment.
+- **T29 and T33 (evidence manifest)**. `scripts/backup/manifest.mjs` rejects symlinks, path
+  traversal, duplicate entries and invalid hashes, and checks both SHA-256 and byte counts. Real
+  dumps, manifests and evidence copies remain encrypted outside Git with custodian-separated keys.
+  Google Sheets mirrors are not backups.
+- **T27 and T31 (capacity)**. `scripts/hardening/capacity-report.mjs` reports local CPU timings and
+  Section 14 formula estimates only. Live Supabase DB sizes (`pg_total_relation_size`), Drive usage
+  and target-device 4G p95 timings must be measured during owner-approved pilot testing before
+  treating targets as capacity promises.
+
+## 29 December 2026 · Phase 6 engineering decisions
+
+All company decisions remain open. Production remains NO-GO.
+
+- **T30 (camera Permissions-Policy)**. Keep `Permissions-Policy: camera=(), geolocation=(),
+microphone=()` in `public/_headers`. Photo attachment uses standard `<input type="file">` with
+  optional `capture="environment"` (OS picker, not `getUserMedia`). Update `connect-src` in
+  `public/_headers` only to the exact approved `https://<project>.supabase.co` origin during
+  owner-authorized deployment.
+- **T29 and T33 (evidence manifest)**. `scripts/backup/manifest.mjs` rejects symlinks, path
+  traversal, duplicate entries and invalid hashes, and checks both SHA-256 and byte counts. Real
+  dumps, manifests and evidence copies remain encrypted outside Git with custodian-separated keys.
+  Google Sheets mirrors are not backups.
+- **T27 and T31 (capacity)**. `scripts/hardening/capacity-report.mjs` reports local CPU timings and
+  Section 14 formula estimates only. Live Supabase DB sizes (`pg_total_relation_size`), Drive usage
+  and target-device 4G p95 timings must be measured during owner-approved pilot testing before
+  treating targets as capacity promises.

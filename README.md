@@ -2,9 +2,9 @@
 
 Private fleet inspections for Seascape Logistics (Pvt) Ltd.
 
-**Phase 4 · Photo evidence and register sync** is ready for local review. The demo uses only
-synthetic data. The separate Supabase development mode still needs live authorization and browser
-tests. Company approvals remain open. The standard build stays locked.
+**Phase 6 · Hardening** is ready for local review. The demo uses only synthetic data. The separate
+Supabase development mode still needs live authorization, Google sandbox and browser tests. Company
+approvals remain open. The standard build stays locked.
 
 ## Run the preview
 
@@ -52,8 +52,11 @@ path below exercises durable drafts, the outbox and private mock storage.
 | `npm run check`           | Format check, lint, unit and server-rendered route tests, strict TS and Vite build |
 | `npm run check:discovery` | Deno 2 checks for decision coverage and transcription against the plan             |
 | `npm run test:e2e`        | Test navigation at four widths and a 320 px inspection through executive follow-up |
-| `npm run check:edge`      | Check formatting, lint and TypeScript for all eleven Edge Functions with Deno      |
+| `npm run check:edge`      | Check formatting, lint and TypeScript for all sixteen Edge Functions with Deno     |
 | `npm run test:local`      | Run local Auth, REST and Edge integration tests against a disposable stack         |
+| `npm run manifest:create` | Create a SHA-256 evidence backup manifest for a local directory                    |
+| `npm run manifest:verify` | Verify restored/stored evidence files against a SHA-256 manifest                   |
+| `npm run report:capacity` | Run offline Section 14 capacity estimates and local CSV/sanitization benchmarks    |
 | `npm run ci`              | Discovery, Edge, application and browser checks in sequence on a local runner      |
 | `npm run build`           | Build the restricted page into `dist/` without the demo records                    |
 
@@ -134,5 +137,8 @@ Auth SDK build and database tests are separate from the mock tests in `npm run c
 - [Decision log](docs/DECISIONS.md) tracks the 18 open questions and provisional defaults.
 - [Provisional road checklist](docs/demo-road-v1.json) preserves 27 English items.
 - [Integration guide](docs/INTEGRATIONS.md) covers local testing, gated owner consent and recovery.
+- [Operations and backup runbook](docs/OPERATIONS.md) covers backups, manifests, capacity and
+  incidents.
+- [UAT checklist](docs/UAT.md) tracks T01–T35 coverage and role-by-role acceptance walkthroughs.
 - [Progress](docs/PROGRESS.md) records actual results, remaining checks and the next task.
 - [Contributor instructions](AGENTS.md) describe the phase boundaries and privacy rules.

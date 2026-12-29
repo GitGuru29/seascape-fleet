@@ -34,7 +34,10 @@
     "sync:local": "node scripts/local-worker.mjs sync",
     "reconcile:local": "node scripts/local-worker.mjs reconcile",
     "reconcile:google": "node scripts/reconcile/check.mjs",
-    "bootstrap:google": "node scripts/bootstrap-google/index.mjs"
+    "bootstrap:google": "node scripts/bootstrap-google/index.mjs",
+    "manifest:create": "node scripts/backup/manifest.mjs create",
+    "manifest:verify": "node scripts/backup/manifest.mjs verify",
+    "report:capacity": "node scripts/hardening/capacity-report.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

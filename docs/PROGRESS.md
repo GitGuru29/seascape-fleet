@@ -294,3 +294,53 @@ Google sandbox consent/sync verification, live DB/pgTAP/Auth/REST/Edge execution
 verification and production gates in sections 2, 17 and 20 remain open. Phase 6 is the next separate
 checkpoint for mobile/desktop E2E verification, security/threat tests, backup/restore drills,
 capacity measurements and UAT (T26–T35).
+
+## Phase 6 · Hardening, backup/manifest tooling, capacity and UAT · 29 December 2026
+
+**Local hardening checkpoint complete. Live database, Chrome, Google and owner gates remain open.**
+Phase 5 (`f663b86`) was committed and pushed to `origin/main` before starting Phase 6. No cloud
+resource, billing setting, live deployment or production approval changed.
+
+### Changes
+
+- Added [operations and backup runbook](OPERATIONS.md) covering daily/weekly/monthly ops cadence,
+  free-tier encrypted logical backups, isolated restore drills, strict header/CORS rollout notes and
+  incident playbooks (compromised account, OAuth revocation, Supabase pause, Drive full, row drift).
+- Added [UAT checklist and T01–T35 matrix](UAT.md) clearly separating automated/mock coverage from
+  pending live verification, with role-by-role manual walkthroughs and an external sign-off table.
+- Added [evidence manifest tool](../scripts/backup/manifest.mjs) (`npm run manifest:create` and
+  `npm run manifest:verify`) for SHA-256 + byte-count verification, rejecting symlinks, traversal
+  and duplicates.
+- Added [capacity and local CPU benchmark tool](../scripts/hardening/capacity-report.mjs)
+  (`npm run report:capacity`) implementing Section 14 storage, egress, row and Sheets cell formulas
+  with 70/85/95% alerts plus local CSV/sanitization latency timings.
+- Added [hardening tests](../tests/unit/hardening.test.mjs) covering T26 (Sinhala Unicode in CSV,
+  sanitization and SSR detail), T27 (Section 14 capacity scenarios and percentiles), T28 (network
+  loss across save/submit/upload/export with no false success), T29/T33 (manifest tamper, missing,
+  extra, traversal and symlink detection), T30 (`_headers`, `_redirects`, `src/` XSS/storage scan,
+  CORS rejections) and T31/T32 (paused DB 503 and mid-flight 403 revocation).
+- Updated [README.md](../README.md) and `package.json` with the Phase 6 status and new commands.
+
+### Verification
+
+| Command or inspection                                               | Observed result                                                                                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run format`, `npm run check`                                   | Passed format check, lint (0 warnings/errors), strict TypeScript, 71/71 Node tests and restricted production build.                               |
+| `npm run check:edge`                                                | Deno format, lint and type checks passed for all 16 Edge Function entrypoints.                                                                    |
+| `npm run build:demo`                                                | Built standalone preview cleanly.                                                                                                                 |
+| `npm run report:capacity`                                           | Local CPU only (not live SLA): 1,000-row CSV (244,506 B) p50 1.13 ms / p95 2.68 ms; 1,000 metadata sanitizations p50 1.11 ms / p95 1.99 ms.       |
+| `npm run check:discovery`                                           | Passed (formatting 100-col, lint, typecheck and 3/3 discovery tests).                                                                             |
+| `npm run test:e2e`, `db:check`, `test:local`, live Google, real UAT | Not re-run here / blocked by sandbox (Chrome `TargetCloseError`, Docker config denied, `supabase` CLI absent, no owner Google/cloud credentials). |
+
+Capacity formulas confirm 30 and 50 vehicles/day stay under the 15 GB shared Drive estimate in year
+1 (1.64 GB and 7.30 GB before Gmail/backups), while 100 vehicles/day × 3 photos × 250 KB reaches
+27.38 GB/year (`critical_95`, 182.5%). Actual Supabase `pg_total_relation_size`, egress and Drive
+space must be measured on live pilot data.
+
+### Remaining gates and next task
+
+**Production launch remains NO-GO** pending sections 2, 17 and 20: company approval of A01–A18,
+verified blank road and equipment forms, working Chrome E2E run, clean local Supabase reset with all
+193 pgTAP assertions and `test:local`, owner-authorized private Google sandbox test (consent,
+sustained refresh, Drive/Sheets sync, reconnect), isolated backup/restore drill, manual UAT and
+explicit owner authorization for Phase 7 (Deployment and handover).
