@@ -216,20 +216,24 @@ microphone=()` in `public/_headers`. Photo
   and target-device 4G p95 timings must be measured during owner-approved pilot testing before
   treating targets as capacity promises.
 
-## 29 December 2026 · Phase 6 engineering decisions
+## 29 December 2026 · Live local stack verification fixes
 
-All company decisions remain open. Production remains NO-GO.
+These runtime compatibility findings came from executing migrations `0001`–`0006` and all 16 Edge
+Functions against local Supabase CLI `2.75.0` (Postgres 17, GoTrue `v2.186.0`, PostgREST `14.3`,
+Edge Runtime `1.70.0`).
 
-- **T30 (camera Permissions-Policy)**. Keep `Permissions-Policy: camera=(), geolocation=(),
-microphone=()` in `public/_headers`. Photo attachment uses standard `<input type="file">` with
-  optional `capture="environment"` (OS picker, not `getUserMedia`). Update `connect-src` in
-  `public/_headers` only to the exact approved `https://<project>.supabase.co` origin during
-  owner-authorized deployment.
-- **T29 and T33 (evidence manifest)**. `scripts/backup/manifest.mjs` rejects symlinks, path
-  traversal, duplicate entries and invalid hashes, and checks both SHA-256 and byte counts. Real
-  dumps, manifests and evidence copies remain encrypted outside Git with custodian-separated keys.
-  Google Sheets mirrors are not backups.
-- **T27 and T31 (capacity)**. `scripts/hardening/capacity-report.mjs` reports local CPU timings and
-  Section 14 formula estimates only. Live Supabase DB sizes (`pg_total_relation_size`), Drive usage
-  and target-device 4G p95 timings must be measured during owner-approved pilot testing before
-  treating targets as capacity promises.
+- **GoTrue email provider flag**. `[auth].enable_signup = false` blocks public enrollment while
+  `[auth.email].enable_signup = true` keeps email/password login active. Setting the latter to
+  `false` causes GoTrue `v2.186.0` to return `422 email_provider_disabled` for all logins.
+- **ES256 JWTs vs. legacy gateway**. GoTrue `v2.186.0` signs ES256 tokens rejected by local Edge
+  Runtime `v1.70.0`'s symmetric gateway verifier. `scripts/local-worker.mjs` passes
+  `--no-verify-jwt` for local serving because every user endpoint independently authenticates via
+  `GET /auth/v1/user` and `private.session_valid`. Before production deployment, verify the target
+  Supabase project's JWT signing algorithm and gateway behavior.
+- **PostgREST 14.3 SQLSTATE handling**. PostgREST retries `40001` (`serialization_failure`) until
+  HTTP timeout and returns HTTP `500` for custom `P0xxx` codes. Application conflicts now raise
+  `PT409` (immediate HTTP `409 Conflict`), and `handler.ts` evaluates `P0409`/`P0422` before the
+  `>= 500` fallback while still mapping genuine `40001` failures to `409`.
+- **Separate password rate-limit bucket**. `private.staff_limits` tracks `password_calls` (5/min)
+  separately from general operational `calls` (40/min) so an admin password reset immediately after
+  active inspections does not lock the user out of `change-password` with `429`.

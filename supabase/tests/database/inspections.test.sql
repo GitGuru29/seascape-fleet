@@ -48,7 +48,7 @@ select is((select count(*)::int from public.checklist_items k join public.catego
 select throws_ok($$select pg_temp.start_draft(40,20,2)$$,'42501',null,'T04 cannot draft another vehicle');
 select is(pg_temp.start_draft(40)->>'draftVersion','1','New blank draft');
 select is(pg_temp.start_draft(40)->>'id',pg_temp.key(40)::text,'Draft creation replay');
-select throws_ok($$select pg_temp.start_draft(40,21)$$,'40001',null,'Reject changed draft key');
+select throws_ok($$select pg_temp.start_draft(40,21)$$,'PT409',null,'Reject changed draft key');
 select throws_ok($$select pg_temp.save_form(40,1,jsonb_build_object('header',
   jsonb_build_object('driverId',pg_temp.key(31),'attested',true)))$$,'P0422',null,'Reject cross-site driver');
 select is(pg_temp.save_form(40,1,'{"answers":[]}')->>'draftVersion','2','Partial draft');
@@ -60,8 +60,8 @@ select throws_ok($$select pg_temp.save_form(40,2,jsonb_build_object('answers',js
   jsonb_build_object('itemId',(select id from public.checklist_items where sort_order=1 limit 1),'answer','defect','remarks',' '))))$$,
   '23514',null,'T08 defect requires remark');
 select is(pg_temp.save_form(40,2)->>'draftVersion','3','Invalid writes rolled back');
-select throws_ok($$select pg_temp.save_form(40,2,'{"answers":[]}')$$,'40001',null,'T09 stale save');
-select throws_ok($$select pg_temp.submit_form(40,2)$$,'40001',null,'T09 stale submit');
+select throws_ok($$select pg_temp.save_form(40,2,'{"answers":[]}')$$,'PT409',null,'T09 stale save');
+select throws_ok($$select pg_temp.submit_form(40,2)$$,'PT409',null,'T09 stale submit');
 insert into public.inspection_photos(id,inspection_id,template_id,status)
   select pg_temp.key(55),id,template_id,'reserved' from public.inspections where id=pg_temp.key(40);
 select throws_ok($$select pg_temp.submit_form(40,3)$$,'P0423',null,'Unfinished upload blocks submission');
@@ -96,7 +96,7 @@ create function pg_temp.publish_second() returns jsonb language sql as $$
    "allowNa":false,"required":true,"photoRequiredOnDefect":true}]}'::jsonb);
 $$;
 select is(pg_temp.publish_second()->>'version','2','T17 new version');
-select throws_ok($$select pg_temp.publish_second()$$,'40001',null,'Stale publication blocked');
+select throws_ok($$select pg_temp.publish_second()$$,'PT409',null,'Stale publication blocked');
 select is((select k.label_en from public.inspections i join public.checklist_items k on k.template_id=i.template_id
  where i.id=pg_temp.key(40) and k.item_code='gen.exterior'),'Exterior','T17 original wording preserved');
 select is(pg_temp.start_draft(42,21)->>'draftVersion','1','New vehicle on v2');

@@ -192,7 +192,7 @@ function transport(config: Config, send: RequestFn) {
       );
     }
     if (
-      result?.code === "40001" &&
+      (result?.code === "PT409" || result?.code === "40001") &&
       (path.endsWith("/save_draft") || path.endsWith("/finalize_inspection"))
     ) {
       throw new Problem(
@@ -201,7 +201,15 @@ function transport(config: Config, send: RequestFn) {
         "This draft changed. Reload the saved draft to continue.",
       );
     }
-    if (result?.code === "40001") throw conflict();
+    if (result?.code === "P0409") {
+      throw new Problem(
+        409,
+        "ASSIGNMENTS_EXIST",
+        "Close affected assignments first.",
+      );
+    }
+    if (result?.code === "P0422") throw invalid();
+    if (result?.code === "PT409" || result?.code === "40001") throw conflict();
     if (response.status >= 500) throw unavailable();
     if (path === "/auth/v1/user" && method === "GET") throw unauthorized();
     if (path.includes("grant_type=password")) {
@@ -212,13 +220,6 @@ function transport(config: Config, send: RequestFn) {
       );
     }
     if (result?.code === "42501" || response.status === 403) throw denied();
-    if (result?.code === "P0409") {
-      throw new Problem(
-        409,
-        "ASSIGNMENTS_EXIST",
-        "Close affected assignments first.",
-      );
-    }
     if (result?.code === "23P01") {
       throw new Problem(
         409,

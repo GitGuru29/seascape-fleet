@@ -19,9 +19,12 @@ if (mode === "serve") {
     );
   if (!/^INTEGRATION_MODE=mock$/m.test(readFileSync(file, "utf8")))
     throw new Error("Expected local mock mode");
+  // GoTrue v2.186.0 signs ES256 JWTs that the local v1.70.0 edge gateway rejects with
+  // asymmetricTypeCheck when verify_jwt uses the legacy HS256 secret; every handler still
+  // independently verifies the bearer via GET /auth/v1/user (or x-worker-secret for sync-worker).
   const result = spawnSync(
     "npx",
-    ["--yes", "supabase@2.75.0", "functions", "serve", "--env-file", file],
+    ["--yes", "supabase@2.75.0", "functions", "serve", "--no-verify-jwt", "--env-file", file],
     { stdio: "inherit" },
   );
   process.exitCode = result.status ?? 1;

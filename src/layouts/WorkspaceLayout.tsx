@@ -140,6 +140,7 @@ export function WorkspaceLayout({ workspace }: { workspace: Workspace }) {
               <span className="profile-name">{layouts[workspace].label} 01</span>
               <ChevronDown size={16} aria-hidden />
               <select
+                name="workspace"
                 value={workspace}
                 aria-label="Preview workspace"
                 onChange={(event) =>

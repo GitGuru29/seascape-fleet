@@ -344,3 +344,52 @@ verified blank road and equipment forms, working Chrome E2E run, clean local Sup
 193 pgTAP assertions and `test:local`, owner-authorized private Google sandbox test (consent,
 sustained refresh, Drive/Sheets sync, reconnect), isolated backup/restore drill, manual UAT and
 explicit owner authorization for Phase 7 (Deployment and handover).
+
+## Live local stack and browser verification · 29 December 2026
+
+**Local Supabase (`0001`–`0006`), all 193 pgTAP assertions, live HTTP integration, mock sync worker
+and desktop inspection of all 16 demo routes passed.**
+
+### Bugs found and fixed live
+
+- **Browser UI polish (Chrome inspection across all 16 routes)**: added an inline SVG favicon in
+  `index.html` (eliminates `favicon.ico` 404), raised `.reporting-page .report-filters` specificity
+  in `src/styles/reporting.css` (fixes vertically stacked desktop filter bars) and added missing
+  `name`/`id` attributes in `WorkspaceLayout.tsx`, `Fleet.tsx` and `Executive.tsx`.
+- **GoTrue email login config**: flipped `[auth.email] enable_signup = true` in
+  `supabase/config.toml` (keeping `[auth] enable_signup = false` so public signup remains blocked)
+  and updated `tests/unit/database.test.ts`.
+- **Local Edge gateway ES256 check**: added `--no-verify-jwt` in `scripts/local-worker.mjs` because
+  GoTrue `v2.186.0` signs ES256 tokens rejected by local Edge Runtime `v1.70.0`; every handler
+  independently validates callers via `GET /auth/v1/user` or `x-worker-secret`.
+- **PostgREST 14.3 SQLSTATE behavior**: moved `P0409`/`P0422` handling above the HTTP `>= 500` check
+  in `handler.ts` and switched application conflicts from `40001` (which PostgREST retried until
+  timeout) to `PT409` across migrations `0002`, `0003`, `0005` and `0006` plus all four pgTAP
+  conflict suites (`handler.ts` still maps both `PT409` and `40001` to `409`). Updated
+  `tests/unit/edge.test.ts` to match real PostgREST status codes (`403` for `42501`, `500` for
+  `P0xxx`).
+- **Password rate-limit starvation**: split `password_calls` (5/min) from `calls` (40/min) in
+  `private.staff_limits` inside `0002_authorization.sql` so an admin reset right after inspection
+  activity does not hit `429` during `change-password`.
+
+### Verification
+
+| Command or inspection                                                 | Observed result                                                                                        |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `npm run db:reset`                                                    | Clean reset applied migrations `0001`–`0006` on local Postgres 17.                                     |
+| `npm run db:test`                                                     | Passed **193/193** pgTAP assertions across 5 suites (0.04s).                                           |
+| `npm run db:types`                                                    | Generated `src/types/database.generated.ts` (34,390 bytes); passes strict `tsc --noEmit`.              |
+| `npm run db:demo`                                                     | Activated provisional road checklist and mock adapter in local DB only.                                |
+| `npm run test:local`                                                  | Passed live Auth, RLS, Edge, concurrent submits, photo lock, reporting, CSV, audit and health (4.98s). |
+| `npm run sync:local` and `npm run reconcile:local`                    | Mirrored `{ done: 3, retry: 0, dead: 0, stale: 0, repaired: 0 }`; reconcile returned all zeroes.       |
+| `npm run format`, `npm run check`, `npm run check:edge`, `build:demo` | Passed (0 lint warnings/errors, **71/71** Node tests, 16 Edge Functions, locked prod + demo builds).   |
+| Live Chrome inspection (`http://127.0.0.1:5173/`)                     | All 16 desktop routes + `/login` and `/supervisor` at 375 px loaded with zero JS runtime errors.       |
+| Headless `npm run test:e2e`, live Google sandbox, restore drill       | Still open (sandbox Chrome aborts; no real Google/cloud credentials or owner authorization yet).       |
+
+### Pending user/owner decisions
+
+- Confirm login UX preference (email + password vs. username/employee ID for supervisors, session
+  persistence on refresh) and fleet write policy (Admin-only vs. Admin + Senior executive).
+- Production launch remains **NO-GO** pending A01–A18 approvals, real Google sandbox tests, restore
+  drill, manual UAT, wiring production Auth SDK (replacing locked `src/main.tsx` prod gate) and
+  explicit owner authorization for Phase 7.

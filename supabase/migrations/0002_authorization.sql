@@ -146,7 +146,9 @@ end $$;
 create table private.staff_limits (
   actor_id uuid primary key references public.profiles(id),
   started timestamptz not null,
-  calls int not null
+  calls int not null,
+  password_started timestamptz,
+  password_calls int not null default 0
 );
 alter table private.staff_limits enable row level security;
 revoke all on private.staff_limits from public,anon,authenticated;
@@ -161,13 +163,21 @@ begin
     or (p_operation='fleet-mutate' and r not in ('senior','admin')) then
     raise exception 'access denied' using errcode='42501';
   end if;
-  insert into private.staff_limits as lim values (p_actor,now(),1)
-    on conflict(actor_id) do update set
-      started=case when lim.started<now()-interval '1 minute' then now() else lim.started end,
-      calls=case when lim.started<now()-interval '1 minute' then 1 else lim.calls+1 end
-    returning calls into n;
-  if n > (case when p_operation='change-password' then 5 else 40 end) then
-    raise exception 'rate limited' using errcode='P0429';
+  if p_operation='change-password' then
+    insert into private.staff_limits as lim(actor_id,started,calls,password_started,password_calls)
+      values (p_actor,now(),0,now(),1)
+      on conflict(actor_id) do update set
+        password_started=case when lim.password_started is null or lim.password_started<now()-interval '1 minute' then now() else lim.password_started end,
+        password_calls=case when lim.password_started is null or lim.password_started<now()-interval '1 minute' then 1 else lim.password_calls+1 end
+      returning password_calls into n;
+    if n>5 then raise exception 'rate limited' using errcode='P0429'; end if;
+  else
+    insert into private.staff_limits as lim(actor_id,started,calls) values (p_actor,now(),1)
+      on conflict(actor_id) do update set
+        started=case when lim.started<now()-interval '1 minute' then now() else lim.started end,
+        calls=case when lim.started<now()-interval '1 minute' then 1 else lim.calls+1 end
+      returning calls into n;
+    if n>40 then raise exception 'rate limited' using errcode='P0429'; end if;
   end if;
   return jsonb_build_object('role',r);
 end $$;
@@ -183,7 +193,7 @@ begin
   if found then return null; end if;
   select * into strict prev from private.request_keys
     where actor_id=p_actor and operation=op and idempotency_key=k;
-  if prev.request_hash<>digest or prev.result is null then raise exception 'key reused' using errcode='40001'; end if;
+  if prev.request_hash<>digest or prev.result is null then raise exception 'key reused' using errcode='PT409'; end if;
   return prev.result || '{"replayed":true}'::jsonb;
 end $$;
 
@@ -230,7 +240,7 @@ begin
     perform 1 from private.request_keys where actor_id=p_actor and operation='account'
       and idempotency_key=(p_body->>'idempotencyKey')::uuid and result is null
       and request_hash=encode(sha256(convert_to((p_body-'userId')::text,'UTF8')),'hex') for update;
-    if not found then raise exception 'missing reservation' using errcode='40001'; end if;
+    if not found then raise exception 'missing reservation' using errcode='PT409'; end if;
     insert into public.profiles(id,display_name,role)
       values(target,p_body->>'displayName',intended) returning version into revision;
   else
@@ -238,14 +248,14 @@ begin
     if previous is not null then return previous; end if;
     select * into current_profile from public.profiles where id=target and active for update;
     if not found or current_profile.version is distinct from (p_body->>'version')::integer then
-      raise exception 'stale profile' using errcode='40001';
+      raise exception 'stale profile' using errcode='PT409';
     end if;
     if current_profile.role='admin' and not exists (
       select from public.profiles where id<>target and active and role='admin' and not must_change_password
     ) then raise exception 'last administrator' using errcode='42501'; end if;
     if cmd='reset' then
       if current_profile.credential_lock > now()-interval '2 minutes' then
-        raise exception 'busy' using errcode='40001';
+        raise exception 'busy' using errcode='PT409';
       end if;
       update public.profiles set must_change_password=true,credential_lock=clock_timestamp(),
         version=version+1 where id=target returning version into revision;
@@ -309,7 +319,7 @@ begin
   update public.profiles set credential_lock=null,must_change_password=is_reset,
     valid_after=clock_timestamp(),version=version+1
     where id=p_target and active and must_change_password and credential_lock is not null and version=p_version;
-  if not found then raise exception 'stale change' using errcode='40001'; end if;
+  if not found then raise exception 'stale change' using errcode='PT409'; end if;
   insert into public.audit_logs(actor_id,action,entity_type,entity_id)
     values(p_actor,case when is_reset then 'password.reset' else 'password.changed' end,'profile',p_target);
   return jsonb_build_object('mustChangePassword',is_reset);
@@ -342,7 +352,7 @@ begin
   else
     execute format('select to_jsonb(t) from public.%I t where id=$1 for update',kind) into prior using target;
     if prior is null or (prior->>'version')::integer is distinct from expected then
-      raise exception 'stale version' using errcode='40001';
+      raise exception 'stale version' using errcode='PT409';
     end if;
   end if;
   if cmd='cancel' then

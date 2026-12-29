@@ -117,6 +117,7 @@ function ScheduleCapturePanel({
           <label>
             Site
             <select
+              name="scheduleSiteId"
               value={siteId}
               onChange={(e) => {
                 setSiteId(e.target.value);
@@ -133,6 +134,7 @@ function ScheduleCapturePanel({
           <label>
             Day type
             <select
+              name="scheduleDayType"
               value={dayType}
               onChange={(e) =>
                 setDayType(e.target.value as "operating" | "weekend" | "holiday" | "exempt")
@@ -147,6 +149,7 @@ function ScheduleCapturePanel({
           <label>
             {dayType === "operating" ? "Note (optional)" : "Reason (required)"}
             <input
+              name="scheduleNote"
               type="text"
               maxLength={500}
               required={dayType !== "operating"}
@@ -163,6 +166,7 @@ function ScheduleCapturePanel({
               <label key={v.id}>
                 <span>{v.registration}</span>
                 <input
+                  name={"exempt-" + v.id}
                   type="text"
                   maxLength={500}
                   placeholder="Expected (leave blank) or reason to exempt"

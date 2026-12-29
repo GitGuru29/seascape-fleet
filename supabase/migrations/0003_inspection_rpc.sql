@@ -157,7 +157,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(target::text,0));
   if exists(select from public.inspections where id=target) then
     i:=private.owned_draft(p_actor,target);
-    if i.vehicle_id<>vehicle then raise exception 'key conflict' using errcode='40001'; end if;
+    if i.vehicle_id<>vehicle then raise exception 'key conflict' using errcode='PT409'; end if;
   else
     v:=private.eligible(p_actor,vehicle,null,null);
     if exists(select from public.inspections where vehicle_id=vehicle and slot='daily'
@@ -191,7 +191,7 @@ begin
   if i.state<>'draft' then raise exception 'already submitted' using errcode='P0408'; end if;
   prev:=private.replay(p_actor,op,keyed);
   if prev is not null and i.draft_version=expected+1 then return prev; end if;
-  if i.draft_version is distinct from expected then raise exception 'stale' using errcode='40001'; end if;
+  if i.draft_version is distinct from expected then raise exception 'stale' using errcode='PT409'; end if;
   if driver is not null then driver_label:=private.driver_name(i.site_id,driver); end if;
   if jsonb_typeof(h) is distinct from 'object' or jsonb_typeof(a) is distinct from 'array'
     or jsonb_array_length(a)>100 or jsonb_typeof(h->'attested') is distinct from 'boolean'
@@ -222,7 +222,7 @@ begin
   i:=private.owned_draft(p_actor,(p_body->>'draftId')::uuid);
   if i.state='draft' then
     if i.draft_version is distinct from (p_body->>'expectedVersion')::int then
-      raise exception 'stale' using errcode='40001';
+      raise exception 'stale' using errcode='PT409';
     end if;
     if not i.attested or i.driver_id is null then raise exception 'missing signoff' using errcode='P0422'; end if;
     driver:=private.driver_name(i.site_id,i.driver_id);
@@ -330,7 +330,7 @@ begin
     join public.checklist_templates t on t.id=c.template_id
     where c.category='road' and t.code='demo-road' and t.demo_only for update of c;
   if not found or current_version is distinct from (p_body->>'basedOnVersion')::int then
-    raise exception 'stale' using errcode='40001';
+    raise exception 'stale' using errcode='PT409';
   end if;
   if p_body->>'category'<>'road' or p_body->>'code'<>'demo-road'
     or jsonb_typeof(items) is distinct from 'array' or jsonb_array_length(items) not between 1 and 100

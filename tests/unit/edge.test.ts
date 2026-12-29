@@ -252,7 +252,7 @@ test("inspection endpoints verify actor, preserve draft conflict codes and suppo
   ] as const) {
     const endpoint = mock("submit-inspection", (c) =>
       c.path.endsWith("finalize_inspection")
-        ? Response.json({ code, message: config.service }, { status: 400 })
+        ? Response.json({ code, message: config.service }, { status: code === "42501" ? 403 : 500 })
         : undefined,
     );
     const response = await endpoint.send({ draftId: target, expectedVersion: 2 });

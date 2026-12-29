@@ -206,14 +206,14 @@ begin
     where schedule_date = d and site_id = site for update;
   if not found then
     if expected_ver is not null then
-      raise exception 'stale schedule' using errcode = '40001';
+      raise exception 'stale schedule' using errcode = 'PT409';
     end if;
     insert into public.schedule_days(schedule_date, site_id, day_type, note, version, captured_by)
       values (d, site, kind, note_text, 1, p_actor)
       returning version into new_ver;
   else
     if expected_ver is distinct from prior.version then
-      raise exception 'stale schedule' using errcode = '40001';
+      raise exception 'stale schedule' using errcode = 'PT409';
     end if;
     update public.schedule_days
       set day_type = kind, note = note_text, version = version + 1,
@@ -248,7 +248,7 @@ begin
       where v.site_id = site and v.category = 'road' and v.active
         and d >= v.active_from and (v.active_until is null or d <= v.active_until)
     ) then
-      raise exception 'vehicle already scheduled at another site' using errcode = '40001';
+      raise exception 'vehicle already scheduled at another site' using errcode = 'PT409';
     end if;
     insert into public.daily_schedule_snapshots(
       schedule_date, site_id, vehicle_id, vehicle_registration_snapshot,
@@ -843,7 +843,7 @@ begin
     raise exception 'unavailable' using errcode = '42501';
   end if;
   if j.state = 'done' or (j.state = 'processing' and j.locked_until > now()) then
-    raise exception 'job not retryable' using errcode = '40001';
+    raise exception 'job not retryable' using errcode = 'PT409';
   end if;
 
   update public.sync_jobs

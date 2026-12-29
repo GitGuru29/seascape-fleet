@@ -22,8 +22,12 @@ test("foundation migration covers every created table with RLS and revocations",
 
 test("the local API exposes only public and has no open enrollment or automatic seed", () => {
   assert.match(config, /^schemas = \["public"\]$/m);
-  assert.equal(config.match(/^enable_signup = false$/gm)?.length, 2);
-  assert.doesNotMatch(config, /^enable_(signup|anonymous_sign_ins) = true/m);
+  assert.match(config, /\[auth\][\s\S]*?^enable_signup = false$/m);
+  assert.match(
+    config,
+    /\[auth\.email\][\s\S]*?^enable_signup = true$/m,
+    "GoTrue disables password sign-in entirely if auth.email.enable_signup is false",
+  );
   assert.match(config, /^enable_anonymous_sign_ins = false$/m);
   assert.match(config, /\[db.seed\]\s+enabled = false/);
 });

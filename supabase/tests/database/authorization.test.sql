@@ -91,13 +91,13 @@ select throws_ok($$select public.begin_provision(pg_temp.uid(4),pg_temp.uid(104)
 select is(public.begin_provision(pg_temp.uid(5),pg_temp.uid(105),pg_temp.new_profile())->>'reserved','true',
  'T02 admin can reserve one identity');
 select throws_ok($$select public.begin_provision(pg_temp.uid(5),pg_temp.uid(105),pg_temp.new_profile())$$,
- '40001',null,'Provisioning in progress cannot be started twice');
+ 'PT409',null,'Provisioning in progress cannot be started twice');
 select is(public.admin_change_scope(pg_temp.uid(5),pg_temp.uid(105),
  pg_temp.new_profile()||jsonb_build_object('userId',pg_temp.uid(8)))->>'id',pg_temp.uid(8)::text,
  'Reserved profile created');
 select is(public.begin_provision(pg_temp.uid(5),pg_temp.uid(105),pg_temp.new_profile())->>'replayed','true',
  'Completed reservation returns a replay marker');
 select throws_ok($$select public.begin_provision(pg_temp.uid(5),pg_temp.uid(105),
- pg_temp.new_profile()||jsonb_build_object('emailDigest','changed'))$$,'40001',null,'Reject key reuse for different identity');
+ pg_temp.new_profile()||jsonb_build_object('emailDigest','changed'))$$,'PT409',null,'Reject key reuse for different identity');
 select * from finish();
 rollback;

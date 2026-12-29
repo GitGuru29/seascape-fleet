@@ -63,16 +63,16 @@ select throws_ok($$select pg_temp.photo('reserve','{}',2)$$,'42501',null,'T13 di
 select throws_ok($$select pg_temp.photo('reserve',jsonb_build_object('itemId',pg_temp.key(99)))$$,'P0422',null,'T13 unknown item');
 select throws_ok($$select pg_temp.photo('reserve','{"bytes":2097153}')$$,'23514',null,'T13 size cap');
 select is(pg_temp.photo('reserve')->>'status','reserved','T14 reserved');
-select throws_ok($$select pg_temp.photo('reserve')$$,'40001',null,'T14 active upload lease');
+select throws_ok($$select pg_temp.photo('reserve')$$,'PT409',null,'T14 active upload lease');
 select throws_ok($$select pg_temp.submit_form(40,2)$$,'P0423',null,'T14 reservation blocks submit');
 select is(pg_temp.photo('bind')->>'fileId','mock-file','Bind the first generated ID');
 select is(pg_temp.photo('bind','{"fileId":"mock-other"}')->>'fileId','mock-file','Second ID discarded');
 select throws_ok($$select pg_temp.photo('complete','{"fileId":"mock-other"}')$$,'P0422',null,'Never complete under another ID');
 select is(pg_temp.photo('fail')->>'photoId',pg_temp.key(50)::text,'Failed upload recorded');
 select throws_ok($$select pg_temp.submit_form(40,2)$$,'P0423',null,'Failed upload blocks submit');
-select throws_ok($$select pg_temp.photo('reserve',jsonb_build_object('sha256',repeat('b',64)))$$,'40001',null,'T14 changed bytes');
+select throws_ok($$select pg_temp.photo('reserve',jsonb_build_object('sha256',repeat('b',64)))$$,'PT409',null,'T14 changed bytes');
 select is(pg_temp.photo('reserve')->>'fileId','mock-file','T14 reuse preserved Drive ID');
-select throws_ok($$select pg_temp.photo('recover')$$,'40001',null,'T14 recovery respects active uploader');
+select throws_ok($$select pg_temp.photo('recover')$$,'PT409',null,'T14 recovery respects active uploader');
 update public.inspection_photos set upload_until=now()-interval '1 second' where id=pg_temp.key(50);
 select is(pg_temp.photo('recover')->>'fileId','mock-file','T14 lost response resolved by original file ID');
 select is(pg_temp.photo('complete')->>'photoId',pg_temp.key(50)::text,'Complete verified photo');
@@ -84,7 +84,7 @@ update public.inspection_photos set upload_until=now()-interval '1 second',drive
 select is(pg_temp.photo('remove',jsonb_build_object('photoId',pg_temp.key(51)))->>'removed','true','Remove expired reservation');
 select ok(exists(select from private.orphan_review where photo_id=pg_temp.key(51)),'Removed file queued for review');
 select ok(pg_temp.submit_form(40,2)->>'reference' is not null,'Submission independent of Google');
-select throws_ok($$select pg_temp.photo('remove')$$,'40001',null,'T16 immutable evidence');
+select throws_ok($$select pg_temp.photo('remove')$$,'PT409',null,'T16 immutable evidence');
 select throws_ok($$select pg_temp.read_photo(3,50)$$,'42501',null,'T15 junior outside site denied');
 select throws_ok($$select pg_temp.read_photo(4,51)$$,'42501',null,'T15 removed photo inaccessible');
 select is(pg_temp.read_photo(4,50)->>'fileId','mock-file','Authorized single-file proxy can look up ID');
@@ -106,7 +106,7 @@ select is((select count(*)::int from private.sheet_rows),29,'T21 stable row mapp
 select is(public.allocate_sheet_row(to_char(private.colombo_today(),'YYYY'),'Inspections',pg_temp.key(40)::text),2,'T21 stable first row');
 update public.sync_jobs set locked_until=now()-interval '1 second' where inspection_id=pg_temp.key(40);
 select is(pg_temp.settle()->>'accepted','false','T20 expired token refused');
-select throws_ok($$select pg_temp.packet()$$,'40001',null,'T20 expired lease cannot read packet');
+select throws_ok($$select pg_temp.packet()$$,'PT409',null,'T20 expired lease cannot read packet');
 create temporary table reclaimed as select public.claim_sync_jobs(pg_temp.key(8),1,false,'mock')->'jobs'->0 as job;
 select is(pg_temp.settle()->>'accepted','false','T20 reclaimed job rejects stale token');
 update claims set job=(select job from reclaimed);

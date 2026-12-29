@@ -120,6 +120,8 @@ export function Fleet({ view, assigned }: { view: View; assigned: readonly Vehic
           <div className="search">
             <Search size={19} aria-hidden />
             <input
+              id="fleet-search"
+              name="search"
               aria-label="Search vehicles"
               type="text"
               placeholder="Search vehicles"

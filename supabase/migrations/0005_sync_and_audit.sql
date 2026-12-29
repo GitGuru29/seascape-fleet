@@ -38,7 +38,7 @@ begin
   perform private.inspection_actor(p_actor,p_session,'{supervisor}');
   perform private.check_integration(p_body->>'mode');
   i:=private.owned_draft(p_actor,(p_body->>'draftId')::uuid);
-  if i.state<>'draft' then raise exception 'locked' using errcode='40001'; end if;
+  if i.state<>'draft' then raise exception 'locked' using errcode='PT409'; end if;
   select * into p from public.inspection_photos where id=target for update;
   if p.id is not null and p.inspection_id<>i.id then raise exception 'unavailable' using errcode='42501'; end if;
   -- Check current scope and the per-actor rate limit before CPU-intensive decoding.
@@ -50,7 +50,7 @@ begin
   end if;
   if p_action='remove' then
     if p.id is null or p.status='removed' then return jsonb_build_object('removed',true); end if;
-    if p.upload_until>now() then raise exception 'busy' using errcode='40001'; end if;
+    if p.upload_until>now() then raise exception 'busy' using errcode='PT409'; end if;
     update public.inspection_photos set status='removed',upload_lease=null,upload_until=null where id=target;
     if p.drive_file_id is not null then insert into private.orphan_review values(target,now(),null); end if;
     insert into public.audit_logs(actor_id,action,entity_type,entity_id) values(p_actor,'photo.remove','photo',target);
@@ -61,7 +61,7 @@ begin
     if p.id is null or p.status not in ('failed','reserved') or p.drive_file_id is null then
       raise exception 'no pending upload' using errcode='P0422';
     end if;
-    if p.upload_until>now() then raise exception 'busy' using errcode='40001'; end if;
+    if p.upload_until>now() then raise exception 'busy' using errcode='PT409'; end if;
     update public.inspection_photos set status='reserved',upload_lease=gen_random_uuid(),
       upload_until=clock_timestamp()+interval '90 seconds' where id=target returning * into p;
     return jsonb_build_object('lease',p.upload_lease,'fileId',p.drive_file_id,'itemId',p.item_id,
@@ -73,11 +73,11 @@ begin
   end if;
   if p.id is not null and (p.status='removed' or p.sha256 is distinct from digest or
     p.item_id is distinct from item or p.bytes is distinct from size or p.mime_type is distinct from mime) then
-    raise exception 'key reused' using errcode='40001';
+    raise exception 'key reused' using errcode='PT409';
   end if;
   if p_action='reserve' then
     if p.status='ready' then return jsonb_build_object('status','ready'); end if;
-    if p.upload_until>now() then raise exception 'busy' using errcode='40001'; end if;
+    if p.upload_until>now() then raise exception 'busy' using errcode='PT409'; end if;
     if p.id is null then
       if (select count(*) from public.inspection_photos where inspection_id=i.id and status<>'removed')>=5 then
         raise exception 'photo limit' using errcode='P0422';
@@ -90,7 +90,7 @@ begin
     return jsonb_build_object('lease',p.upload_lease,'fileId',p.drive_file_id,'status',p.status);
   end if;
   if p.id is null or token is null or p.upload_lease is distinct from token or p.upload_until<=now()
-      or p.status<>'reserved' then raise exception 'lease conflict' using errcode='40001'; end if;
+      or p.status<>'reserved' then raise exception 'lease conflict' using errcode='PT409'; end if;
   if p_action='bind' and f ~ '^[A-Za-z0-9_-]{5,200}$' and (f like 'mock-%')=((p_body->>'mode')='mock') then
     update public.inspection_photos set drive_file_id=coalesce(drive_file_id,f) where id=target returning * into p;
     return jsonb_build_object('fileId',p.drive_file_id,'vehicleId',i.vehicle_id,'date',i.inspection_date);
@@ -250,7 +250,7 @@ declare j public.sync_jobs%rowtype; i public.inspections%rowtype; t public.check
 begin
   select * into j from public.sync_jobs where id=p_job and state='processing' and
     lease_token=p_token and locked_until>now() for update;
-  if not found then raise exception 'lease expired' using errcode='40001'; end if;
+  if not found then raise exception 'lease expired' using errcode='PT409'; end if;
   dest:=j.workbook_period;
   if exists(select from private.integration_mode where mode='mock') then book:='mock-'||dest;
   else select spreadsheet_id into book from private.workbooks where workbook_period=dest; end if;

@@ -278,7 +278,7 @@ select throws_ok(
   $$select public.requeue_sync_job(pg_temp.key(4), pg_temp.key(104), jsonb_build_object(
     'jobId', (select id from public.sync_jobs where inspection_id = pg_temp.key(40)),
     'idempotencyKey', pg_temp.key(212)))$$,
-  '40001', null, 'T35 completed job cannot be requeued'
+  'PT409', null, 'T35 completed job cannot be requeued'
 );
 
 select * from finish();
