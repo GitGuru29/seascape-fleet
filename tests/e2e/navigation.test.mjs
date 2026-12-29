@@ -139,6 +139,17 @@ test(
     await click(".action-bar .secondary");
     await page.waitForSelector(".problem");
     await page.type(".question textarea", "Synthetic dent");
+    await click(".question .add-item-photo");
+    await page.waitForSelector(".photo-actions button.minor:enabled");
+    await click(".photo-actions button.minor");
+    await page.waitForSelector(".photo-line");
+    await fits();
+    await click(".photo-line button");
+    await page.waitForFunction(
+      () => document.querySelector(".photo-preview img")?.naturalWidth > 0,
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".photo-preview", { hidden: true });
     await click(".action-bar .secondary");
     await page.waitForFunction(() =>
       document.querySelector(".action-bar output")?.textContent.includes("Saved in demo"),
@@ -168,6 +179,11 @@ test(
     await click(".receipt button");
     await page.waitForSelector(".record");
     assert.equal(await page.$(".record .append"), null);
+    await page.waitForSelector(".record .photo-line");
+    assert.equal(await page.$$eval(".record .photo-line button", (xs) => xs.length), 1);
+    await page.waitForFunction(() =>
+      document.querySelector(".record")?.textContent.includes("Mock register · Synced"),
+    );
     await page.select('select[aria-label="Preview workspace"]', "executive");
     await page.waitForSelector(".vehicle-grid .vehicle");
     await click('[aria-label="Open menu"]');

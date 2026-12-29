@@ -1,3 +1,4 @@
+import { demoMedia, demoEvidence, queueDemo, filesFor } from "../evidence/demo.ts";
 import demo from "../../../docs/demo-road-v1.json" with { type: "json" };
 import { colomboDay } from "../../lib/dates.ts";
 import { effective, type Directory } from "../administration/records.ts";
@@ -89,7 +90,10 @@ export function sampleStore(data: Directory) {
     }
     records.push(draft);
   }
+  const media = demoMedia();
+  for (const i of records) if (i.state === "submitted") queueDemo(media, i, supervisor.id);
   return {
+    media,
     records,
     owner: supervisor.id,
     events: new Map<string, string>(),
@@ -169,6 +173,7 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
   }
   const api: Inspections = {
     role,
+    evidence: demoEvidence(store.media, get, owned),
     demo: true,
     async today(page) {
       if (current().role !== "supervisor") fail("Supervisor access required.");
@@ -249,6 +254,7 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
             { ...i, additionalRemarks: i.additionalRemarks ?? "" },
             i.answers.map((a) => ({ ...a, remarks: a.remarks ?? "" })),
             true,
+            filesFor(store.media, id),
           ).length
         )
           fail("Complete the inspection and confirm it.");
@@ -271,6 +277,7 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
             "-" +
             (1 + records.filter((x) => x.reference).length),
         });
+        queueDemo(store.media, i, store.owner);
       }
       return { id, reference: i.reference!, submittedAt: i.submittedAt!, syncStatus: "demo" };
     },
@@ -286,6 +293,11 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
       if (nextState[d.state] !== body.newState) fail("Invalid transition.");
       d.events.push({ state: body.newState, actor: current().id, note: body.note, at: now() });
       d.state = body.newState;
+      queueDemo(
+        store.media,
+        records.find((i) => i.defects.includes(d))!,
+        store.owner,
+      );
       store.events.set(body.idempotencyKey, JSON.stringify(body));
     },
     async correct(input) {
@@ -301,6 +313,7 @@ export function sampleInspections(data: Directory, store: Store, role: Role) {
         correction: body.correction,
       });
       store.events.set(body.idempotencyKey, JSON.stringify(body));
+      queueDemo(store.media, i, store.owner);
     },
   };
   const entries = today();

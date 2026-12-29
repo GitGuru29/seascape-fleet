@@ -1,3 +1,4 @@
+import { usePhotos, Attachments, PhotoList } from "../evidence/Photos";
 import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router-dom";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -92,11 +93,13 @@ function Question({
   index,
   response,
   change,
+  attach,
 }: {
   item: Item;
   index: number;
   response: Answer | undefined;
   change: (value: Answer) => void;
+  attach: () => void;
 }) {
   const defect = response?.answer === "defect";
   return (
@@ -136,11 +139,9 @@ function Question({
           />
         </label>
       )}
-      {defect && item.photoRequired && (
-        <p role="alert">
-          This defect requires a photo. Submission is blocked until evidence upload is available.
-        </p>
-      )}
+      <button className="minor add-item-photo" onClick={attach}>
+        {defect && item.photoRequired ? "Attach required photo" : "Add photo"}
+      </button>
     </fieldset>
   );
 }
@@ -163,8 +164,12 @@ function Confirmation({
         <strong>{result.reference}</strong>
         <p>
           {demo
-            ? "This sample resets on reload. No Google data was sent."
-            : "Saved in the local database. Sheet sync is pending."}
+            ? "This sample resets on reload. Check the mock register status in the record."
+            : result.syncStatus === "done"
+              ? "Saved in the local database. The register entry was synced."
+              : result.syncStatus === "dead"
+                ? "Saved in the local database. Register sync needs administrator attention."
+                : "Saved in the local database. Register sync is pending."}
         </p>
       </div>
       <button className="primary" onClick={open}>
@@ -210,20 +215,34 @@ export function Editor({
   const [showIssues, setShowIssues] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const lock = useRef(false);
-  const issues = problems(items, header, answers, reviewing);
+  const media = usePhotos(api, record);
+  const unsaved = dirty || media.working || !!media.pending;
+  function validate(final: boolean) {
+    const issues = problems(items, header, answers, final, media.photos);
+    if (final && media.blocked)
+      issues.push({
+        title: "Check pending or failed evidence before submitting.",
+        target: "evidence",
+      });
+    return issues;
+  }
+  const issues = validate(reviewing);
   const defects = answers.filter((a) => a.answer === "defect");
   useBlocker(
-    () => lock.current || (dirty && !window.confirm("Discard unsaved changes to this inspection?")),
+    () =>
+      lock.current ||
+      media.working ||
+      (unsaved && !window.confirm("Discard unsaved changes to this inspection?")),
   );
   useEffect(() => {
-    if (!dirty && !busy) return;
+    if (!unsaved && !busy) return;
     function warn(e: BeforeUnloadEvent) {
       e.preventDefault();
       e.returnValue = true;
     }
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, busy]);
+  }, [unsaved, busy]);
   function jump(target: string) {
     const item = items.find((i) => i.id === target);
     if (target !== "attestation" && target !== "issues" && target !== "review") setReviewing(false);
@@ -251,11 +270,11 @@ export function Editor({
     setReviewing(true);
     setFailure("");
     setShowIssues(true);
-    jump(problems(items, header, answers, true).length ? "issues" : "review");
+    jump(validate(true).length ? "issues" : "review");
   }
   async function persist(final: boolean) {
     if (lock.current || conflict) return;
-    if (problems(items, header, answers, final).length) {
+    if (validate(final).length) {
       setShowIssues(true);
       jump("issues");
       return;
@@ -410,6 +429,10 @@ export function Editor({
                         item={k}
                         response={answers.find((a) => a.itemId === k.id)}
                         change={setChoice}
+                        attach={() => {
+                          media.setItem(k.id);
+                          jump("evidence");
+                        }}
                       />
                     ))}
                 </div>
@@ -425,8 +448,8 @@ export function Editor({
                   onChange={(e) => edit({ additionalRemarks: e.target.value })}
                 />
               </label>
-              <small>Photo uploads are unavailable in this preview.</small>
             </div>
+            <Attachments api={api} record={record} control={media} />
           </>
         ) : (
           <section id="review" tabIndex={-1} className="paper">
@@ -435,7 +458,8 @@ export function Editor({
             <p>Driver · {driverLabel || "Not selected"}</p>
             <p>Odometer · {header.mileageKm === null ? "No reading" : km + " km"}</p>
             <p>Additional remarks · {header.additionalRemarks || "None"}</p>
-            <p>Evidence · No attachments</p>
+            <h3>Evidence</h3>
+            <PhotoList api={api} record={record} control={media} />
             <div className="review-list">
               {items.map((k) => {
                 const a = answers.find((a) => a.itemId === k.id);

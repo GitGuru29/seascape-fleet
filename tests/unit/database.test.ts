@@ -101,7 +101,7 @@ test("inactive migration seed exactly matches all 27 unsuggested road items", ()
     /revoke all on function private.install_road_demo\(\) from public,anon,authenticated,service_role/,
   );
   assert.doesNotMatch(seed, /(?:perform|select) private.install_road_demo/);
-  for (const file of ["foundation", "authorization", "inspections"]) {
+  for (const file of ["foundation", "authorization", "inspections", "sync"]) {
     const suite = readFileSync("supabase/tests/database/" + file + ".test.sql", "utf8");
     assert.equal(
       Number(suite.match(/select plan\((\d+)\)/)?.[1]),
@@ -109,4 +109,39 @@ test("inactive migration seed exactly matches all 27 unsuggested road items", ()
     );
     assert.match(suite, /^begin;[\s\S]*rollback;\s*$/);
   }
+});
+test("Phase 4 provider tables are private and only the internal worker has independent authentication", () => {
+  const sql = readFileSync("supabase/migrations/0005_sync_and_audit.sql", "utf8");
+  assert.match(sql, /^begin;[\s\S]*commit;\s*$/);
+  const names = [...sql.matchAll(/create function public\.(\w+)\(/g)].map((m) => m[1]);
+  const grants = sql.match(
+    /grant execute on function public\.photo_mutate[^;]+to service_role;/,
+  )?.[0];
+  const revokes = sql.match(
+    /revoke all on function public\.photo_mutate[^;]+from public,anon,authenticated;/,
+  )?.[0];
+  assert.equal(names.length, 9);
+  for (const name of names) {
+    assert.ok(grants?.includes("public." + name + "("));
+    assert.ok(revokes?.includes("public." + name + "("));
+  }
+  const tables = [...sql.matchAll(/^create table (private\.\w+)/gm)].map((m) => m[1]);
+  assert.equal(tables.length, 5);
+  for (const t of tables) {
+    assert.ok(sql.includes("alter table " + t + " enable row level security;"));
+    assert.ok(
+      sql
+        .match(
+          /revoke all on private\.integration_mode[^;]+from public,anon,authenticated,service_role;/,
+        )?.[0]
+        .includes(t!),
+    );
+  }
+  assert.equal(sql.match(/security definer set search_path=''/g)?.length, 9);
+  assert.match(sql, /for update of j skip locked/);
+  assert.match(sql, /lease_token=p_token and locked_until>now\(\)/);
+  for (const name of ["evidence-content", "upload-evidence"])
+    assert.ok(config.includes("[functions." + name + "]\nverify_jwt = true"));
+  assert.ok(config.includes("[functions.sync-worker]\nverify_jwt = false"));
+  assert.equal(config.match(/verify_jwt = false/g)?.length, 1);
 });

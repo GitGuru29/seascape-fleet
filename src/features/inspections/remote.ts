@@ -1,3 +1,4 @@
+import { remoteEvidence } from "../evidence/api.ts";
 import { z } from "zod";
 import { colomboDay } from "../../lib/dates.ts";
 import { record, driver, revision, receipt, line, type Inspections, type Role } from "./model.ts";
@@ -31,6 +32,7 @@ export function remoteInspections(request: Request, role: Role): Inspections {
     request("/functions/v1/" + action, body, method);
   return {
     demo: false,
+    evidence: remoteEvidence(request),
     role,
     async today(page) {
       const rows = fleetRow

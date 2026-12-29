@@ -1,3 +1,4 @@
+import { usePhotos, PhotoList } from "../evidence/Photos";
 import { useState } from "react";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -90,6 +91,7 @@ export function Detail({
   record: Inspection;
   reload: () => void;
 }) {
+  const media = usePhotos(api, i);
   const history =
     api.role === "supervisor"
       ? "/supervisor/history"
@@ -132,6 +134,10 @@ export function Detail({
         </dl>
         <p className="intro">Additional remarks</p>
         <p>{i.additionalRemarks || "None"}</p>
+      </section>
+      <section className="paper evidence">
+        <h2>Photo evidence</h2>
+        <PhotoList api={api} record={i} control={media} />
       </section>
       {i.defects.map((d) => (
         <section className="paper" key={d.id}>

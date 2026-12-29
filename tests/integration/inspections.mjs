@@ -1,3 +1,4 @@
+import jpeg from "jpeg-js";
 import assert from "node:assert/strict";
 import { randomUUID as id } from "node:crypto";
 import { remoteInspections } from "../../src/features/inspections/remote.ts";
@@ -63,10 +64,34 @@ export async function checkInspections({
     return draft;
   }
   const draft = await completeDraft(vehicleA.id);
+  const photoId = id();
+  const file = new Blob([jpeg.encode({ width: 4, height: 4, data: Buffer.alloc(64, 128) }).data], {
+    type: "image/jpeg",
+  });
+  const itemId = (await operator.detail(draft)).template.items[0].id;
+  await assert.rejects(operator.evidence.upload(draft, id(), id(), file), /HTTP 422/);
+  await assert.rejects(
+    operator.evidence.upload(draft, id(), null, new Blob(["<svg/>"], { type: "image/jpeg" })),
+    /HTTP 422/,
+  );
+  await operator.evidence.upload(draft, photoId, itemId, file);
+  await operator.evidence.upload(draft, photoId, itemId, file);
+  assert.equal((await operator.evidence.list(draft)).photos.length, 1);
+  await assert.rejects(executive.evidence.list(draft), /HTTP 403/);
+  await assert.rejects(scoped.evidence.content(draft, photoId), /HTTP 403/);
   const [a, b] = await Promise.all([operator.submit(draft, 2), operator.submit(draft, 2)]);
   assert.deepEqual(a, b);
   assert.deepEqual(await operator.submit(draft, 2), a);
   assert.match(a.reference, /^INS-\d{8}-\d+$/);
+  const listed = await executive.evidence.list(draft);
+  assert.equal(listed.photos[0].photoId, photoId);
+  assert.equal(listed.photos[0].itemId, itemId);
+  assert.deepEqual(
+    await (await scoped.evidence.content(draft, photoId)).arrayBuffer(),
+    await file.arrayBuffer(),
+  );
+  await assert.rejects(executive.evidence.content(draft, id()), /HTTP 403/);
+  await assert.rejects(operator.evidence.remove(draft, photoId), /HTTP 409/);
   const item = await scoped.detail(draft);
   assert.equal(item.defects.length, 1);
   const review = {

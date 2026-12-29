@@ -37,12 +37,12 @@ export function apiFor(
       headers: {
         apikey: config.key,
         Authorization: "Bearer " + session.token,
-        "Content-Type": "application/json",
+        ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(25000),
-      ...(body ? { method, body: JSON.stringify(body) } : {}),
+      ...(body ? { method, body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
     }).catch(() => {
       throw new InspectionError(
         "INTERRUPTED",
@@ -53,6 +53,7 @@ export function apiFor(
       expire();
       throw new Error("Session expired.");
     }
+    if (res.ok && res.headers.get("Content-Type")?.startsWith("image/")) return await res.blob();
     const result = await res.json().catch(() => null);
     if (!res.ok)
       throw new InspectionError(

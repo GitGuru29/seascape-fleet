@@ -1,3 +1,16 @@
+import { timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import {
+  BadPhoto,
+  mockDrive,
+  multipart,
+  recoverEvidence,
+  type Reservation,
+  uploadEvidence,
+  verified,
+} from "./photos.ts";
+import { mockSheets, runWorker } from "./mirror.ts";
+import { driveAdapter, type GoogleClient, sheetsAdapter } from "./google.ts";
 import { type InspectionRoute, inspectionRoutes, save } from "./inspections.ts";
 import { accounts, type AccountWrite, fleet, password } from "./contracts.ts";
 
@@ -6,8 +19,14 @@ export interface Config {
   anon: string;
   service: string;
   origins: string[];
+  mode?: string;
+  google?: GoogleClient;
+  workerSecret?: string;
 }
 export type Operation =
+  | "upload-evidence"
+  | "evidence-content"
+  | "sync-worker"
   | InspectionRoute
   | "admin-users"
   | "fleet-mutate"
@@ -331,6 +350,28 @@ async function account(api: Transport, actor: Actor, body: AccountWrite) {
     throw recovery();
   }
 }
+function enforceWorker(request: Request, secret: string | undefined) {
+  const actual = request.headers.get("x-worker-secret") ?? "";
+  const enc = new TextEncoder();
+  const expected = enc.encode(secret), supplied = enc.encode(actual);
+  if (
+    !secret || expected.length < 32 || expected.length !== supplied.length ||
+    !timingSafeEqual(expected, supplied)
+  ) throw unauthorized();
+}
+function integration(config: Config) {
+  if (config.mode === "mock") return "mock";
+  if (config.mode === "google" && config.google) return "google";
+  throw unavailable();
+}
+function query(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const fields = Object.fromEntries(params);
+  if (Object.keys(fields).length !== Array.from(params.keys()).length) {
+    throw invalid();
+  }
+  return fields;
+}
 export function handler(
   operation: Operation,
   config: Config,
@@ -339,20 +380,48 @@ export function handler(
   return async (request: Request) => {
     const id = crypto.randomUUID();
     const origin = request.headers.get("Origin");
+    const methods = operation === "evidence-content"
+      ? ["GET"]
+      : operation === "upload-evidence"
+      ? ["POST", "DELETE"]
+      : operation === "inspection-draft"
+      ? ["POST", "PATCH"]
+      : ["POST"];
     const headers = new Headers({
       "Content-Type": "application/json",
       "Cache-Control": "private, no-store",
       "Vary": "Origin",
       "X-Content-Type-Options": "nosniff",
-      "Access-Control-Allow-Methods": operation === "inspection-draft"
-        ? "POST, PATCH, OPTIONS"
-        : "POST, OPTIONS",
+      "Access-Control-Allow-Methods": [...methods, "OPTIONS"].join(", "),
       "Access-Control-Allow-Headers":
         "authorization, apikey, content-type, x-client-info",
     });
     const reply = (status: number, data: Json) =>
       new Response(JSON.stringify(data), { status, headers });
     try {
+      if (operation === "sync-worker") {
+        if (origin !== null || request.method !== "POST") throw denied();
+        enforceWorker(request, config.workerSecret);
+        const args = z.strictObject({ mode: z.literal("reconcile").optional() })
+          .safeParse(query(request));
+        if (
+          !args.success ||
+          (request.body &&
+            !z.strictObject({}).safeParse(await readBody(request, 64)).success)
+        ) throw invalid();
+        const mode = integration(config);
+        if (!config.service || !config.url) throw unavailable();
+        const rpc = transport(config, send).rpc;
+        return reply(
+          200,
+          await runWorker(
+            rpc,
+            mode === "mock" ? mockSheets(rpc) : sheetsAdapter(config.google!),
+            mode,
+            !!args.data.mode,
+          ),
+        );
+      }
       if (origin !== null) {
         if (!config.origins.includes(origin)) throw denied();
         headers.set("Access-Control-Allow-Origin", origin);
@@ -362,8 +431,8 @@ export function handler(
       }
       const patch = operation === "inspection-draft" &&
         request.method === "PATCH";
-      if (request.method !== "POST" && !patch) {
-        throw new Problem(405, "METHOD", "Use POST.");
+      if (!methods.includes(request.method)) {
+        throw new Problem(405, "METHOD", "Unsupported method.");
       }
       if (!config.anon || !config.service || !config.url) throw unavailable();
       const token = /^Bearer ([^\s]+)$/i.exec(
@@ -374,6 +443,92 @@ export function handler(
       const user = await api.user(token);
       if (!isUuid(user.id)) throw unauthorized();
       const actor = { p_actor: user.id, p_session: verifiedSession(token) };
+      if (operation === "evidence-content" || operation === "upload-evidence") {
+        const mode = integration(config);
+        const drive = mode === "mock"
+          ? mockDrive(api.rpc)
+          : driveAdapter(config.google!, api.rpc);
+        if (operation === "evidence-content") {
+          const parsed = z.union([
+            z.strictObject({ inspectionId: z.uuid(), list: z.literal("true") }),
+            z.strictObject({ inspectionId: z.uuid(), photoId: z.uuid() }),
+          ]).safeParse(query(request));
+          if (!parsed.success) throw invalid();
+          const photoId = "photoId" in parsed.data ? parsed.data.photoId : null;
+          const args = {
+            ...actor,
+            p_inspection: parsed.data.inspectionId,
+            p_photo: photoId,
+          };
+          const data = await api.rpc("evidence_read", args);
+          if (!photoId) {
+            return reply(200, {
+              photos: data.photos,
+              syncStatus: data.syncStatus,
+              mode,
+            });
+          }
+          const photo = data as unknown as Reservation;
+          if (
+            !["image/jpeg", "image/png"].includes(photo.mime) ||
+            photo.fileId.startsWith("mock-") !== (mode === "mock")
+          ) throw denied();
+          const bytes = await verified(drive, {
+            ...photo,
+            photoId,
+            draftId: parsed.data.inspectionId,
+          });
+          await api.rpc("evidence_read", args);
+          headers.set("Content-Type", photo.mime);
+          return new Response(new Uint8Array(bytes), { headers });
+        }
+        if (request.method === "DELETE") {
+          const body = z.strictObject({ draftId: z.uuid(), photoId: z.uuid() })
+            .safeParse(await readBody(request, 1024));
+          if (!body.success) throw invalid();
+          return reply(
+            200,
+            await api.rpc("photo_mutate", {
+              ...actor,
+              p_action: "remove",
+              p_body: { ...body.data, mode },
+            }),
+          );
+        }
+        if (
+          request.headers.get("Content-Type")?.split(";")[0] ===
+            "application/json"
+        ) {
+          const recovery = z.strictObject({
+            action: z.literal("verify"),
+            draftId: z.uuid(),
+            photoId: z.uuid(),
+          }).safeParse(await readBody(request, 1024));
+          if (!recovery.success) throw invalid();
+          const { draftId, photoId } = recovery.data;
+          return reply(
+            200,
+            await recoverEvidence(
+              api.rpc,
+              drive,
+              actor,
+              { draftId, photoId },
+              mode,
+            ),
+          );
+        }
+        const upload = await multipart(request);
+        const { draftId, photoId, itemId } = upload;
+        await api.rpc("photo_mutate", {
+          ...actor,
+          p_action: "preflight",
+          p_body: { draftId, photoId, itemId, mode },
+        });
+        return reply(
+          200,
+          await uploadEvidence(api.rpc, drive, actor, upload, mode),
+        );
+      }
       const input = await readBody(
         request,
         patch
@@ -417,7 +572,11 @@ export function handler(
         await api.rpc("fleet_mutate", { ...actor, p_body: validated.data }),
       );
     } catch (error) {
-      const e = error instanceof Problem ? error : unavailable();
+      const e = error instanceof Problem
+        ? error
+        : error instanceof BadPhoto
+        ? invalid()
+        : unavailable();
       return reply(e.status, {
         error: { code: e.code, message: e.message, requestId: id },
       });

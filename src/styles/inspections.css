@@ -518,3 +518,81 @@
     background: white;
   }
 }
+.inspection .add-item-photo {
+  justify-self: start;
+  padding: 0;
+  min-height: 44px;
+  grid-column: 1/-1;
+  font-size: 13px;
+}
+.inspection .evidence > label {
+  display: block;
+  margin: 14px 0;
+}
+.photo-actions,
+.photo-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px;
+}
+.photo-line,
+.record .photo-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.photo-line > span {
+  flex: 1 0 150px;
+  max-width: 100%;
+  font-weight: 600;
+}
+.photo-line button:last-child {
+  margin-left: 6px;
+}
+.inspection .file-picker {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.file-picker:focus-within {
+  outline: 3px solid #1685ce;
+  outline-offset: 2px;
+}
+.file-picker:has(:disabled) {
+  opacity: 0.6;
+}
+.inspection .file-picker input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+.photo-preview {
+  overflow: auto;
+  max-height: 60dvh;
+  margin-block: 16px;
+}
+.photo-preview img {
+  max-width: none;
+  width: auto;
+  max-height: none;
+}
+dialog:has(.photo-preview) {
+  width: min(90vw, 1024px);
+  overflow-wrap: anywhere;
+}
+dialog code {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+@media print {
+  .photo-actions button,
+  .photo-line button {
+    display: none !important;
+  }
+}

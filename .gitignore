@@ -9,6 +9,8 @@
 client_secret*.json
 credentials*.json
 token*.json
+fleet-*.env
+register-*.sql
 supabase/.temp/
 supabase/.branches/
 .wrangler/

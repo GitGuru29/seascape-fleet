@@ -126,3 +126,23 @@ All company decisions remain pending. The changes below are limited to local tes
 - The standalone preview uses temporary synthetic records, including two saved draft examples and
   two submitted examples. References in that preview expire on reload. Only the separate database
   path is designed to persist records and enqueue sync. No Google calls are made.
+
+## 29 December 2026 · Phase 4 engineering decisions
+
+The A01–A18 approvals are still open. These choices apply to isolated synthetic testing.
+
+- **A04 and A16** remain provisional. Up to five optional photos may refer to one checklist item
+  each or to the whole inspection. The browser re-encodes JPEG or PNG to JPEG, longest edge at most
+  1920 pixels, accepted output at most 2 MiB. SHA-256 covers the uploaded bytes. The original is
+  never sent separately. Confirm readability and the original-file policy before use.
+- **A10** remains open. Removal is restricted to drafts. Queue any bound file for operator review
+  and keep all submitted evidence. No automated Drive deletion or archival runs.
+- **A14** uses one private annual register with five machine-managed tabs. Each row starts with its
+  unique key. All values are written literally. No Drive link or file ID is written to a Sheet. A
+  failed provider job cannot reverse a submitted inspection. Reconciliation checks stable keys
+  before making a repair. A mismatched key requires a human decision.
+- **A15 and A18** remain open. The preview uses memory. Local Supabase uses persistent private
+  mocks. A database has one provider mode and requires explicit demo activation. The Google code is
+  available for an owner-authorized isolated test only. It requires the designated account, per-file
+  consent, private files and an explicitly registered workbook. No real consent, scheduling, billing
+  or deployment was authorized or performed.

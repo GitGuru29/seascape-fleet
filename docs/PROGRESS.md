@@ -187,3 +187,55 @@ access and a working browser before signing off live behavior.
 
 Phase 4 starts with mock evidence storage and a replay-safe Sheets worker. No owner grant, Google
 connection, upload, deployment or production approval was made in this checkpoint.
+
+## Phase 4 · Private evidence and Google register · 29 December 2026
+
+**Local implementation ready for review. Live acceptance remains open.** This checkpoint uses
+synthetic data and mocks. No provider account, remote database, actual grant or deployment was used.
+
+### Changes
+
+- FR07 adds inspection and item attachments, a synthetic sample image, camera and file inputs,
+  conversion, verified previews, retries and explicit draft removal. A reopened draft can verify a
+  previously bound file. The submitted record shows private previews and a separate register status.
+- FR14 uses submission, correction and defect jobs from migration 0003. New migration
+  `0005_sync_and_audit.sql` adds upload and worker leases, a provider-mode guard, folder mapping, an
+  orphan review queue, private mocks and reconciliation state. It defines nine service-only RPCs.
+  `photo_mutate` and `evidence_read` check sessions and scope. `drive_folder`, `mock_file` and
+  `mock_sheet` isolate storage. `claim_sync_jobs`, `allocate_sheet_row`, `sync_packet` and
+  `settle_sync_job` coordinate retries, annual row mappings, five machine-managed tabs and audit.
+  SQL execution is still pending.
+- The Edge API adds POST multipart, POST verification and DELETE on `upload-evidence`, authorized
+  GET list or image on `evidence-content` and independently authenticated POST on `sync-worker`.
+  Google calls run outside the submission transaction. A failed worker cannot undo a receipt.
+- The [integration guide](INTEGRATIONS.md) covers the local worker, operator-only owner bootstrap,
+  protected mapping import, scheduling, annual key comparison, recovery and reconnect. Mock mode and
+  an authorized Google sandbox require separate disposable databases. No scheduled job was
+  installed.
+
+### Verification
+
+| Command or inspection                                                      | Observed result                                                                                                                                                               |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci --offline --no-audit --no-fund`                                    | Installed 146 packages from cache, including pinned jpeg-js 0.4.4. Existing fsevents install-script warning. No online audit.                                                 |
+| `npm run format`, `npm run check`                                          | Format check, lint, strict TypeScript, 59 Node tests and restricted production build passed.                                                                                  |
+| `deno fmt supabase/functions`, `npm run check:edge`                        | Format, lint and checks of 11 function entry points passed. Deno also decoded a generated JPEG in a separate smoke test.                                                      |
+| `npm run check:discovery`                                                  | Documentation formatting, discovery lint, typecheck and three tests passed.                                                                                                   |
+| `npm run build:demo`, extracted module `node --check`                      | Standalone preview built. Module syntax, sample controls and absence of external scripts, provider calls and credential markers checked.                                      |
+| TOML parse and `node --check` on setup, worker and reconciliation scripts  | Passed. Ten user functions require JWTs. Only the worker uses independent secret authentication.                                                                              |
+| `npm run db:check`, `db:demo`, `test:local`, `sync:local` with offline npm | Supabase CLI missing from cache and local status unavailable. Docker also denied socket access. No reset, generated types, pgTAP execution, live HTTP or worker verification. |
+| `npm run sdk:local`, `npm run dev`                                         | Registry DNS failed while loading the Auth SDK. Sandbox denied the loopback listener with EPERM.                                                                              |
+| `npm run test:e2e`                                                         | Chrome exited with TargetCloseError before either scenario started. A separate launch also failed. No browser or device sign-off.                                             |
+
+T13–T15 and T20–T22 have mock and static coverage for bounded images, upload recovery, scope
+revocation, checksums, owner checks, retry intervals, stale results, RAW writes, row drift, replay
+and reconciliation. The new 54 rollback-only database assertions bring the planned SQL count to 151.
+All 151 still need execution. The authenticated HTTP scenario and browser scenario now include photo
+access and locking. Execute these against a disposable local stack before acceptance.
+
+### Remaining gates and next task
+
+Owner approval, private Google sandbox tests, grant persistence, real quota checks, automatic
+delivery, reconnect, recovery drills and earlier release gates remain open. The provisional 27-item
+road form stays demo-only. Heavy equipment remains disabled. Phase 5 is the next separate checkpoint
+for executive views, schedule snapshots, scoped reporting, audit and integration health.

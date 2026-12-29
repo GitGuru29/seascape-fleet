@@ -26,6 +26,10 @@ execFileSync(
     "-v",
     "ON_ERROR_STOP=1",
   ],
-  { input: "select private.install_road_demo();\n", stdio: ["pipe", "ignore", "inherit"] },
+  {
+    input:
+      "begin; select private.install_road_demo(); insert into private.integration_mode values ('mock') on conflict(mode) do nothing; commit;\n",
+    stdio: ["pipe", "ignore", "inherit"],
+  },
 );
 console.log("Provisional road checklist enabled in the local database.");

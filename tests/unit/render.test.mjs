@@ -125,7 +125,9 @@ test("inspection form renders blank radio groups, section navigation and driver 
     );
     assert.match(html, /0 of 27 answered/);
     assert.equal(html.match(/type="radio"/g)?.length, 12);
-    assert.doesNotMatch(html, / checked=|type="file"/);
+    assert.doesNotMatch(html, / checked=/);
+    assert.equal(html.match(/type="file"/g)?.length, 2);
+    assert.match(html, /Use sample image/);
     assert.equal(html.match(/class="section-name"/g)?.length, 6);
     assert.match(html, /Save draft/);
     assert.match(html, /Next section/);

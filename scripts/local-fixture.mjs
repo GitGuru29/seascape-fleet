@@ -27,12 +27,14 @@ export function localStack() {
       headers: {
         apikey: key,
         Authorization: "Bearer " + (token ?? key),
-        "Content-Type": "application/json",
+        ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         Prefer: "return=minimal",
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
     });
-    const data = await response.json().catch(() => null);
+    const data = response.headers.get("content-type")?.startsWith("image/")
+      ? await response.blob()
+      : await response.json().catch(() => null);
     return { status: response.status, data };
   }
   async function firstAdmin(email, password) {

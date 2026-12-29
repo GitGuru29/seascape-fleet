@@ -70,3 +70,15 @@ import_map = "./functions/deno.json"
 [functions.template-publish]
 verify_jwt = true
 import_map = "./functions/deno.json"
+
+[functions.upload-evidence]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.evidence-content]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.sync-worker]
+verify_jwt = false
+import_map = "./functions/deno.json"

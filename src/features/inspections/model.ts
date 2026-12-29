@@ -1,3 +1,4 @@
+import type { Evidence, Photo } from "../evidence/api.ts";
 import { z } from "zod";
 import {
   answer,
@@ -99,6 +100,7 @@ export type Entry = {
   answered: number;
 };
 export interface Inspections {
+  evidence: Evidence;
   role: Role;
   demo: boolean;
   today: (page: number) => Promise<Entry[]>;
@@ -130,7 +132,13 @@ export function timestamp(value: string) {
     timeStyle: "short",
   }).format(new Date(value));
 }
-export function problems(items: Item[], header: Header, answers: Answer[], submit: boolean) {
+export function problems(
+  items: Item[],
+  header: Header,
+  answers: Answer[],
+  submit: boolean,
+  photos: Photo[] = [],
+) {
   const issues: { title: string; target: string }[] = [];
   const add = (title: string, target: string) => issues.push({ title, target });
   if (submit && !header.driverId) add("Choose a driver.", "driver");
@@ -145,8 +153,12 @@ export function problems(items: Item[], header: Header, answers: Answer[], submi
     if (response?.answer === "na" && !k.allowNa) add("N/A is unavailable for " + k.label, k.id);
     if (response?.answer === "defect") {
       if (!response.remarks.trim()) add("Describe the defect for " + k.label, k.id);
-      if (submit && k.photoRequired)
-        add("Evidence required for " + k.label + ". Upload is unavailable in this phase.", k.id);
+      if (
+        submit &&
+        k.photoRequired &&
+        !photos.some((p) => p.status === "ready" && p.itemId === k.id)
+      )
+        add("Evidence required for " + k.label, k.id);
     }
   }
   if (submit && !header.attested) add("Confirm you performed this inspection.", "attestation");
