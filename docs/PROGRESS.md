@@ -570,3 +570,19 @@ re-seeded.
 | `npm run db:demo`, `npm run test:local`, `npm run sync:local`    | Passed live (18.58s); road, forklift & loader enabled; sync `{ done: 3, dead: 0 }`.           |
 | `npm run check:discovery` and privacy scan on `git diff`         | Passed (11 files formatted, **3/3** Deno tests, `0` duplicate headings, `0` privacy hits).    |
 | `npm run test:e2e`, real Google sandbox, production cloud deploy | Not run (headless Chrome sandbox issue; cloud setup and production approval still pending).   |
+
+## Live Templates viewer & Supervisor empty-state polish · 29 December 2026
+
+- Updated the Supervisor empty state in `src/features/inspections/Pages.tsx` to cover both vehicles
+  and equipment with actionable guidance.
+- Added database-backed read-only [LiveTemplates.tsx](../src/features/templates/LiveTemplates.tsx)
+  (RLS-scoped PostgREST reads, zero demo JSON bundled into production), added `api.templates()` in
+  `src/features/auth/api.ts`, and wired `/supervisor/checklist` and `/admin/templates` in
+  `src/features/auth/Pilot.tsx`.
+- Added SSR unit coverage in `tests/unit/render.test.mjs`. Verified live Chrome `dev:pilot` login
+  redirect, form fields and `401 INVALID_CREDENTIALS` response on `POST /functions/v1/sign-in`.
+- Note: local Kong adds `access-control-allow-origin: *` in front of local Edge Functions; verify
+  exact `Access-Control-Allow-Origin` on the live Supabase project before production launch.
+- Checks: `npm run format && npm run check` passed (0 warnings/errors, **86/86** Node tests,
+  `tsc --noEmit`, locked prod build) and `npm run check:discovery` passed (**3/3** Deno tests);
+  DB/Edge/E2E not re-run here (no SQL or Edge Function changes).

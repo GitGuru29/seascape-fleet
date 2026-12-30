@@ -4,11 +4,13 @@ import { DefectsView } from "../reporting/Defects";
 import { ExecutiveOverview } from "../reporting/Executive";
 import { HealthView } from "../reporting/Health";
 import { ReportsView } from "../reporting/Reports";
+import { LiveTemplates } from "../templates/LiveTemplates";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity,
+  ClipboardCheck,
   FileSpreadsheet,
   LayoutGrid,
   LogOut,
@@ -78,6 +80,7 @@ function Records({ api, actor, users }: { api: Api; actor: Profile; users: boole
 }
 function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void }) {
   const { pathname } = useLocation();
+  const apiTemplates = useMemo(() => api.templates(), [api]);
   const query = useQuery({
     queryKey: ["me"],
     queryFn: api.getProfile,
@@ -163,6 +166,11 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
             </NavLink>
           )}
           <NavLink to={history}>History</NavLink>
+          {supervisor && (
+            <NavLink to="/supervisor/checklist">
+              <ClipboardCheck size={18} /> Checklists
+            </NavLink>
+          )}
           {!supervisor && (
             <>
               <NavLink to="/executive/defects">
@@ -180,6 +188,9 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
           )}
           {actor.role === "admin" && (
             <>
+              <NavLink to="/admin/templates">
+                <ClipboardCheck size={18} /> Templates
+              </NavLink>
               <NavLink to="/admin/integrations">
                 <Activity size={18} /> Integrations
               </NavLink>
@@ -224,6 +235,7 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
           )}
           {actor.role === "admin" && (
             <>
+              <Route path="/admin/templates" element={<LiveTemplates reader={apiTemplates} />} />
               <Route path="/admin/integrations" element={<HealthView reporting={apiReporting} />} />
               <Route path="/admin/audit" element={<AuditView reporting={apiReporting} />} />
             </>
@@ -244,10 +256,16 @@ function Protected({ api, leave }: { api: Api; leave: (notice?: string) => void 
             }
           />
           {supervisor && (
-            <Route
-              path="/supervisor/inspections/new"
-              element={<Assigned api={apiInspections} select />}
-            />
+            <>
+              <Route
+                path="/supervisor/checklist"
+                element={<LiveTemplates reader={apiTemplates} />}
+              />
+              <Route
+                path="/supervisor/inspections/new"
+                element={<Assigned api={apiInspections} select />}
+              />
+            </>
           )}
           <Route
             path={base + "/inspections/:id"}

@@ -279,7 +279,10 @@ export function Assigned({ api, select = false }: { api: Inspections; select?: b
       <h1>{select ? "New inspection" : "Today's fleet"}</h1>
       <p className="subtitle">{today} · Sri Lanka</p>
       {!rows.length ? (
-        <p className="intro">No assigned road vehicles today.</p>
+        <p className="intro">
+          No assigned vehicles or equipment today. Ask your administrator to assign active vehicles
+          or equipment to your account.
+        </p>
       ) : select ? (
         <>
           <label className="paper">

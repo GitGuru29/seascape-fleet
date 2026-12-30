@@ -177,6 +177,66 @@ test("Pilot starts in restoring state on deep routes instead of immediately redi
   assert.doesNotMatch(html, /Sign in/);
 });
 
+test("LiveTemplates renders database-backed checklists safely with zero demo fixtures", async () => {
+  const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+  await build({
+    build: { ssr: "src/features/templates/LiveTemplates.tsx", outDir: "test-results/live-tpl" },
+    logLevel: "error",
+  });
+  const { LiveTemplates } = await import("../../test-results/live-tpl/LiveTemplates.js");
+  const client = new QueryClient();
+  const tplId = "10000000-0000-4000-8000-000000000099";
+  client.setQueryData(
+    ["templates", "list"],
+    [
+      {
+        id: tplId,
+        code: "live-loader",
+        version: 2,
+        category: "loader",
+        title: "Approved loader checklist",
+        answer_style: "yes_no_na",
+        meter_type: "hours",
+        published_at: "2026-12-29T00:00:00Z",
+        demo_only: false,
+      },
+    ],
+  );
+  client.setQueryData(
+    ["templates", "items", tplId],
+    [
+      {
+        id: "20000000-0000-4000-8000-000000000099",
+        item_code: "eq.noise",
+        section: "Safety",
+        label_en: "Unusual noises?",
+        label_si: "අමුතු ශබ්ද",
+        invert_polarity: true,
+        review_note: null,
+        sort_order: 1,
+      },
+    ],
+  );
+  try {
+    const html = renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(LiveTemplates, {
+          reader: { list: async () => [], items: async () => [] },
+        }),
+      ),
+    );
+    assert.match(html, /Approved loader checklist/);
+    assert.match(html, /Published version 2/);
+    assert.match(html, /Yes \(Y\) \/ No \(N\) \/ N\/A/);
+    assert.match(html, /Defect if Yes/);
+    assert.doesNotMatch(html, /<input|<textarea|DEMO-00/);
+  } finally {
+    client.clear();
+  }
+});
+
 test("inspection form renders blank radio groups, section navigation and driver fields", async () => {
   const { createMemoryRouter, RouterProvider } = await import("react-router-dom");
   const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");

@@ -1,6 +1,7 @@
 import { remoteInspections } from "../inspections/remote";
 import { remoteReporting } from "../reporting/api";
 import { InspectionError } from "../inspections/model";
+import { liveTemplate, liveTemplateItem, type TemplatesReader } from "../templates/LiveTemplates";
 import { z } from "zod";
 import type { Provider } from "./provider";
 import {
@@ -149,6 +150,28 @@ export function apiFor(
   return {
     inspections: (role: Profile["role"]) => remoteInspections(request, role),
     reporting: (role: Profile["role"]) => remoteReporting(request, role),
+    templates: (): TemplatesReader => ({
+      async list() {
+        return liveTemplate
+          .array()
+          .parse(
+            await request(
+              "/rest/v1/checklist_templates?select=id,code,version,category,title,answer_style,meter_type,published_at,demo_only&order=category.asc,version.desc&limit=25",
+            ),
+          );
+      },
+      async items(templateId: string) {
+        return liveTemplateItem
+          .array()
+          .parse(
+            await request(
+              "/rest/v1/checklist_items?select=id,item_code,section,label_en,label_si,invert_polarity,review_note,sort_order&template_id=eq." +
+                z.uuid().parse(templateId) +
+                "&order=sort_order.asc&limit=100",
+            ),
+          );
+      },
+    }),
     getProfile,
     read,
     write,
